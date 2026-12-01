@@ -4,12 +4,19 @@ export default {
     overview: '概要',
     inventory: '在庫',
     orders: '注文',
+    restocking: '補充',
     finance: '財務',
     demandForecast: '需要予測',
     backlog: '受注残',
     reports: 'レポート',
     companyName: '触媒コンポーネンツ',
-    subtitle: '在庫管理システム'
+    subtitle: '在庫管理システム',
+    // Sidebar group headings
+    groups: {
+      stock: '在庫管理',
+      fulfilment: '受注・出荷',
+      money: '収支'
+    }
   },
 
   // Dashboard
@@ -136,6 +143,51 @@ export default {
       status: 'ステータス',
       expectedDelivery: '予定配達日',
       actualDelivery: '実際の配達日'
+    },
+    submitted: {
+      title: '発注済み注文',
+      note: '補充注文です。このセクションには全体フィルターは適用されません。',
+      empty: '補充注文はまだありません。',
+      loadFailed: '発注済み注文を読み込めませんでした',
+      submittedDate: '発注日',
+      leadTime: 'リードタイム',
+      days: '{count}日'
+    }
+  },
+
+  // Restocking
+  restocking: {
+    title: '補充',
+    description: '予算を緊急度の高い予測不足分に配分します',
+    budget: '予算',
+    fullCoverage: '全不足分の補充額: {amount}',
+    orderCost: '注文金額',
+    remaining: '残額',
+    itemsToOrder: '発注品目数',
+    recommendations: '推奨品目',
+    empty: '選択した場所とカテゴリに不足はありません。',
+    unfunded: '予算外',
+    partial: '一部',
+    placeOrder: '発注する',
+    placing: '発注中...',
+    success: '注文 {orderNumber} を発注しました。',
+    viewOrders: '注文ページで確認',
+    loadFailed: '推奨品目を読み込めませんでした',
+    submitFailed: '発注できませんでした。もう一度お試しください。',
+    nothingAffordable: 'この予算で発注できる品目はありません。',
+    retry: '再試行',
+    table: {
+      item: '品目',
+      sku: 'SKU',
+      trend: '傾向',
+      onHand: '手持在庫',
+      reorderPoint: '再注文点',
+      forecast: '予測需要',
+      shortfall: '不足数',
+      orderQty: '発注数',
+      unitCost: '単価',
+      lineCost: '小計',
+      leadTime: 'リードタイム'
     }
   },
 
@@ -386,6 +438,22 @@ export default {
     growthRate: '成長率',
     avgMonthlyRevenue: '月平均収益',
     bestQuarter: '最高実績の四半期'
+  },
+
+  // Row labels in chart tooltips
+  chartTooltip: {
+    amount: '金額',
+    value: '在庫金額',
+    orders: '注文数',
+    shareOfTotal: '全体に占める割合'
+  },
+
+  // Phone and narrow-screen table controls
+  responsiveTable: {
+    showMore: '詳細を表示',
+    showLess: '詳細を隠す',
+    viewDetails: '詳細を見る',
+    scrollHint: '横にスクロールすると他の列を表示できます。'
   },
 
   // Common

@@ -105,5 +105,23 @@ export const api = {
   async getPurchaseOrderByBacklogItem(backlogItemId) {
     const response = await axios.get(`${API_BASE_URL}/purchase-orders/${backlogItemId}`)
     return response.data
+  },
+
+  async getRestockRecommendations(budget, filters = {}) {
+    const query = filterParams(filters, ['warehouse', 'category'])
+    const response = await axios.get(`${API_BASE_URL}/restock/recommendations?budget=${budget}&${query}`)
+    return response.data
+  },
+
+  async createRestockOrder(budget, filters = {}) {
+    // The POST body takes the same filters as the query string, so 'all' is dropped the same way
+    const body = Object.fromEntries(new URLSearchParams(filterParams(filters, ['warehouse', 'category'])))
+    const response = await axios.post(`${API_BASE_URL}/restock/orders`, { budget, ...body })
+    return response.data
+  },
+
+  async getRestockOrders() {
+    const response = await axios.get(`${API_BASE_URL}/restock/orders`)
+    return response.data
   }
 }

@@ -9,22 +9,21 @@
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
       <!-- Revenue & Financial KPIs -->
-      <div class="stats-grid-finance">
-        <div class="stat-card revenue-card">
+      <div class="stats-grid">
+        <div class="stat-card">
           <div class="stat-label">{{ t('finance.totalRevenue') }}</div>
           <div class="stat-value">{{ formatCurrency(revenueMetrics.totalRevenue) }}</div>
           <div class="stat-change positive">
-            <span class="change-icon">↑</span>
             {{ t('finance.fromOrders', { count: revenueMetrics.orderCount }) }}
           </div>
         </div>
-        <div class="stat-card cost-card">
+        <div class="stat-card">
           <div class="stat-label">{{ t('finance.totalCosts') }}</div>
           <div class="stat-value">{{ formatCurrency(totalCosts) }}</div>
           <div class="stat-meta">{{ t('finance.costBreakdown') }}</div>
           <div class="stat-meta">{{ t('finance.companyWide') }}</div>
         </div>
-        <div class="stat-card profit-card">
+        <div class="stat-card">
           <div class="stat-label">{{ t('finance.netProfit') }}</div>
           <template v-if="isRevenueFiltered">
             <div class="stat-value">-</div>
@@ -53,7 +52,7 @@
             <span class="legend-item"><span class="legend-dot cost-color"></span>{{ t('finance.revenueVsCosts.costs') }}</span>
           </div>
         </div>
-        <div class="chart-container" @mouseleave="hideTooltip">
+        <div class="chart-container">
           <div class="bar-chart">
             <div class="y-axis">
               <span v-for="tick in revenueAxis.ticks" :key="tick.fraction">{{ tick.label }}</span>
@@ -72,21 +71,14 @@
                     :class="series.className"
                     :style="{ height: (month[series.key] / revenueAxis.max * 100) + '%' }"
                     tabindex="0"
-                    :aria-label="tooltipLabel(month.month, series.label, month[series.key])"
-                    @mouseenter="showTooltip($event, 'revenue', month.month, series, month[series.key])"
-                    @mousemove="showTooltip($event, 'revenue', month.month, series, month[series.key])"
-                    @focus="showTooltip($event, 'revenue', month.month, series, month[series.key])"
-                    @blur="hideTooltip"
-                    @mouseleave="hideTooltip"
+                    role="img"
+                    :aria-label="describeTooltip(seriesContent(month, series))"
+                    v-on="tooltipEvents(() => seriesContent(month, series))"
                   ></div>
                 </div>
                 <span class="bar-label">{{ translateMonth(month.month) }}</span>
               </div>
             </div>
-          </div>
-          <div v-if="tooltip && tooltip.chart === 'revenue'" class="chart-tooltip" role="tooltip" :style="{ left: tooltip.x + 'px', top: tooltip.y + 'px' }">
-            <div class="tooltip-month">{{ translateMonth(tooltip.month) }}</div>
-            <div>{{ t(tooltip.label) }}: <strong>{{ formatCurrency(tooltip.value) }}</strong></div>
           </div>
         </div>
       </div>
@@ -99,7 +91,7 @@
             <span v-for="series in COST_SERIES" :key="series.key" class="legend-item"><span class="legend-dot" :class="series.key"></span>{{ t(series.label) }}</span>
           </div>
         </div>
-        <div class="chart-container" @mouseleave="hideTooltip">
+        <div class="chart-container">
           <div class="bar-chart">
             <div class="y-axis">
               <span v-for="tick in costAxis.ticks" :key="tick.fraction">{{ tick.label }}</span>
@@ -119,22 +111,17 @@
                     :class="series.key"
                     :style="{ height: (month[series.key] / costAxis.max * 100) + '%' }"
                     tabindex="0"
-                    :aria-label="tooltipLabel(month.month, series.label, month[series.key])"
-                    @mouseenter="showTooltip($event, 'cost', month.month, series, month[series.key])"
-                    @mousemove="showTooltip($event, 'cost', month.month, series, month[series.key])"
-                    @focus="showTooltip($event, 'cost', month.month, series, month[series.key])"
-                    @blur="hideTooltip"
-                    @mouseleave="hideTooltip"
+                    role="button"
+                    :aria-label="describeTooltip(seriesContent(month, series))"
+                    v-on="tooltipEvents(() => seriesContent(month, series))"
                     @keyup.enter="showCostDetail(month)"
+                    @keydown.space.prevent
+                    @keyup.space="showCostDetail(month)"
                   ></div>
                 </div>
                 <span class="bar-label">{{ translateMonth(month.month) }}</span>
               </div>
             </div>
-          </div>
-          <div v-if="tooltip && tooltip.chart === 'cost'" class="chart-tooltip" role="tooltip" :style="{ left: tooltip.x + 'px', top: tooltip.y + 'px' }">
-            <div class="tooltip-month">{{ translateMonth(tooltip.month) }}</div>
-            <div>{{ t(tooltip.label) }}: <strong>{{ formatCurrency(tooltip.value) }}</strong></div>
           </div>
         </div>
       </div>
@@ -147,7 +134,16 @@
             <span class="card-note">{{ t('finance.categorySpending.scope') }}</span>
           </div>
           <div class="category-list">
-            <div v-for="category in categorySpending" :key="category.category" class="category-item">
+            <!-- The whole row is the hit target: the bar itself is only 8px tall -->
+            <div
+              v-for="category in categorySpending"
+              :key="category.category"
+              class="category-item"
+              tabindex="0"
+              role="img"
+              :aria-label="describeTooltip(categoryContent(category))"
+              v-on="tooltipEvents(() => categoryContent(category))"
+            >
               <div class="category-info">
                 <div class="category-name">{{ translateCategory(category.category) }}</div>
                 <div class="category-amount">{{ formatCurrency(category.amount) }}</div>
@@ -172,6 +168,13 @@
             <span class="card-note">{{ t('finance.transactions.scope') }}</span>
           </div>
           <div v-if="recentTransactions.length === 0" class="empty-state">{{ t('finance.transactions.empty') }}</div>
+          <RecordCards
+            v-else-if="isPhone"
+            :records="transactionCards"
+            :label="t('finance.transactions.title')"
+            openable
+            @open="handleTransactionClick"
+          />
           <div v-else class="transactions-table-container">
             <table class="transactions-table">
               <thead>
@@ -203,6 +206,8 @@
       </div>
     </div>
 
+    <ChartTooltip :tooltip="tooltip" />
+
     <CostDetailModal
       :is-open="showCostModal"
       :cost-data="selectedCostData"
@@ -220,6 +225,10 @@ import { formatCurrency as formatCurrencyUtil, formatCurrencyWithDecimals, getCu
 import { formatLocalDate } from '../utils/date'
 import { useRequestGuard } from '../composables/useRequestGuard'
 import CostDetailModal from '../components/CostDetailModal.vue'
+import RecordCards from '../components/RecordCards.vue'
+import { useIsPhone } from '../composables/useIsPhone'
+import ChartTooltip from '../components/ChartTooltip.vue'
+import { useChartTooltip, describeTooltip } from '../composables/useChartTooltip'
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const REVENUE_SERIES = [
@@ -232,10 +241,13 @@ const COST_SERIES = ['procurement', 'operational', 'labor', 'overhead']
 export default {
   name: 'Spending',
   components: {
-    CostDetailModal
+    CostDetailModal,
+    RecordCards,
+    ChartTooltip
   },
   setup() {
     const { t, currentCurrency } = useI18n()
+    const { tooltip, tooltipEvents, hideTooltip } = useChartTooltip()
     const loading = ref(true)
     const error = ref(null)
     const allMonthlySpending = ref([])
@@ -401,7 +413,7 @@ export default {
       try {
         loading.value = true
         error.value = null
-        tooltip.value = null
+        hideTooltip()
         const { warehouse, category, status } = getCurrentFilters()
         const [summaryRes, monthlyRes, categoryRes, transactionsRes, ordersRes] = await Promise.all([
           api.getSpendingSummary(),
@@ -425,25 +437,6 @@ export default {
       }
     }
 
-    // Chart tooltip, positioned relative to the hovered chart
-    const tooltip = ref(null)
-
-    const showTooltip = (event, chart, month, series, value) => {
-      const container = event.currentTarget.closest('.chart-container')
-      const bounds = container.getBoundingClientRect()
-      const target = event.currentTarget.getBoundingClientRect()
-      // Focus events have no pointer position, so anchor to the bar instead
-      const pointerX = event.clientX ?? target.left + target.width / 2
-      const pointerY = event.clientY ?? target.top
-      // Keep the centred tooltip inside the card
-      const x = Math.min(Math.max(pointerX - bounds.left, 100), bounds.width - 100)
-      tooltip.value = { chart, month, label: series.label, value, x, y: pointerY - bounds.top }
-    }
-
-    const hideTooltip = () => {
-      tooltip.value = null
-    }
-
     // The period is applied by the computed properties; other filters need new orders
     watch([selectedLocation, selectedCategory, selectedStatus], () => {
       loadData()
@@ -455,7 +448,19 @@ export default {
 
     const formatMoney = (value) => formatCurrencyWithDecimals(value, currentCurrency.value, 2)
 
-    const tooltipLabel = (month, label, value) => `${translateMonth(month)} ${t(label)}: ${formatCurrency(value)}`
+    // Tooltip content for one bar or segment of the monthly charts
+    const seriesContent = (month, series) => ({
+      title: translateMonth(month.month),
+      rows: [{ label: t(series.label), value: formatCurrency(month[series.key]) }]
+    })
+
+    const categoryContent = (category) => ({
+      title: translateCategory(category.category),
+      rows: [
+        { label: t('chartTooltip.amount'), value: formatCurrency(category.amount) },
+        { label: t('chartTooltip.shareOfTotal'), value: `${category.percentage}%` }
+      ]
+    })
 
     const formatDateShort = (dateString) => formatLocalDate(dateString, 'en-US', {
       month: '2-digit',
@@ -515,14 +520,36 @@ export default {
     }
 
     const showCostDetail = (monthData) => {
+      // The modal covers the bar, so no leave or blur would clear the tooltip
+      hideTooltip()
       selectedCostData.value = monthData
       showCostModal.value = true
     }
+
+    const isPhone = useIsPhone()
+
+    // Only four values beside the title, so nothing is hidden behind an expander
+    const transactionCards = computed(() => {
+      const field = (key, value) => ({ key, label: t(`finance.transactions.${key}`), value })
+      return recentTransactions.value.map(transaction => ({
+        key: transaction.id,
+        source: transaction,
+        title: { label: t('finance.transactions.description'), value: transaction.description },
+        fields: [
+          field('amount', formatMoney(transaction.amount)),
+          field('date', formatDateShort(transaction.date)),
+          field('vendor', transaction.vendor),
+          field('id', transaction.id.toString().padStart(3, '0'))
+        ]
+      }))
+    })
 
     onMounted(loadData)
 
     return {
       t,
+      isPhone,
+      transactionCards,
       loading,
       error,
       summary,
@@ -541,9 +568,10 @@ export default {
       isRevenueFiltered,
       isDimmed,
       tooltip,
-      showTooltip,
-      hideTooltip,
-      tooltipLabel,
+      tooltipEvents,
+      describeTooltip,
+      seriesContent,
+      categoryContent,
       formatCurrency,
       formatMoney,
       formatDateShort,
@@ -561,41 +589,30 @@ export default {
 
 <style scoped>
 .stat-change {
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
 }
 
 .stat-change.positive {
-  color: #059669;
+  color: var(--color-muted);
 }
 
 .stat-change.negative {
-  color: #dc2626;
-}
-
-.change-icon {
-  font-weight: 700;
-  font-size: 1rem;
-}
-
-.chart-card {
-  margin-bottom: 1.75rem;
+  color: var(--color-danger);
 }
 
 .chart-legend {
   display: flex;
-  gap: 1.5rem;
-  font-size: 0.875rem;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .legend-item {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .legend-dot {
@@ -604,37 +621,17 @@ export default {
   border-radius: 3px;
 }
 
-.legend-dot.procurement { background: #3b82f6; }
-.legend-dot.operational { background: #8b5cf6; }
-.legend-dot.labor { background: #10b981; }
-.legend-dot.overhead { background: #f59e0b; }
-.legend-dot.revenue-color { background: #0f172a; }
-.legend-dot.cost-color { background: #ef4444; }
+.legend-dot.procurement { background: var(--chart-1); }
 
-.stats-grid-finance {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-}
+.legend-dot.operational { background: var(--chart-2); }
 
-.revenue-card {
-  border-left: 4px solid #0f172a;
-}
+.legend-dot.labor { background: var(--chart-3); }
 
-.cost-card {
-  border-left: 4px solid #ef4444;
-}
+.legend-dot.overhead { background: var(--chart-4); }
 
-.profit-card {
-  border-left: 4px solid #3b82f6;
-}
+.legend-dot.revenue-color { background: var(--color-accent); }
 
-.stat-meta {
-  margin-top: 0.5rem;
-  font-size: 0.813rem;
-  color: #64748b;
-}
+.legend-dot.cost-color { background: var(--color-faint); }
 
 .bar-group-revenue {
   display: flex;
@@ -665,11 +662,11 @@ export default {
 }
 
 .revenue-bar {
-  background: #0f172a;
+  background: var(--color-accent);
 }
 
 .cost-bar {
-  background: #ef4444;
+  background: var(--color-faint);
 }
 
 .revenue-bar:hover, .cost-bar:hover {
@@ -677,26 +674,27 @@ export default {
 }
 
 .chart-container {
+  padding-top: var(--space-2);
+}
+
+/* A small amount draws a bar a few pixels tall, so the whole column height is hoverable */
+.revenue-bars {
+  container-type: size;
+}
+
+.revenue-bar, .cost-bar, .bar-segment, .category-item {
   position: relative;
-  padding: 1.5rem 0;
+  /* The tooltip is the tap feedback; the default flash would also tint it */
+  -webkit-tap-highlight-color: transparent;
 }
 
-.chart-tooltip {
+.revenue-bar::before, .cost-bar::before {
+  content: '';
   position: absolute;
-  transform: translate(-50%, calc(-100% - 12px));
-  background: #0f172a;
-  color: #f8fafc;
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.813rem;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.tooltip-month {
-  color: #cbd5e1;
-  font-weight: 600;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100cqh;
 }
 
 .dimmed {
@@ -704,25 +702,13 @@ export default {
 }
 
 .filter-note {
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  color: #475569;
-  font-size: 0.875rem;
-}
-
-.card-note {
-  font-size: 0.75rem;
-  color: #64748b;
-}
-
-.empty-state {
-  padding: 3rem 1rem;
-  text-align: center;
-  color: #64748b;
-  font-size: 0.875rem;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 .bar-chart {
@@ -740,8 +726,8 @@ export default {
   justify-content: space-between;
   padding-right: 1rem;
   font-size: 0.75rem;
-  color: #94a3b8;
-  border-right: 1px solid #e2e8f0;
+  color: var(--color-faint);
+  border-right: 1px solid var(--color-border);
 }
 
 .chart-area {
@@ -792,10 +778,13 @@ export default {
   border-radius: 6px 6px 0 0;
 }
 
-.bar-segment.procurement { background: #3b82f6; }
-.bar-segment.operational { background: #8b5cf6; }
-.bar-segment.labor { background: #10b981; }
-.bar-segment.overhead { background: #f59e0b; }
+.bar-segment.procurement { background: var(--chart-1); }
+
+.bar-segment.operational { background: var(--chart-2); }
+
+.bar-segment.labor { background: var(--chart-3); }
+
+.bar-segment.overhead { background: var(--chart-4); }
 
 .bar-segment:hover {
   opacity: 0.8;
@@ -806,13 +795,32 @@ export default {
   margin-top: 0.5rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
+/* Phones: twelve months cannot fit, so the plot scrolls inside its card, not the page */
+@media (max-width: 639px) {
+  .bar-chart {
+    overflow-x: auto;
+  }
+
+  .chart-area {
+    min-width: 360px;
+  }
+}
+
+/* The five-column transactions table needs the wider share */
 .two-column-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(450px, 100%), 1fr));
-  gap: 1.75rem;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: var(--space-5);
+}
+
+/* Stack before the Amount column would be pushed out of view */
+@media (max-width: 1360px) {
+  .two-column-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .category-list {
@@ -835,26 +843,26 @@ export default {
 
 .category-name {
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .category-amount {
-  font-weight: 700;
-  color: #2563eb;
-  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .category-bar-container {
   width: 100%;
   height: 8px;
-  background: #f1f5f9;
+  background: var(--color-subtle);
   border-radius: 4px;
   overflow: hidden;
 }
 
 .category-bar {
   height: 100%;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: var(--color-accent);
   border-radius: 4px;
   transition: width 0.6s ease;
 }
@@ -866,7 +874,7 @@ export default {
 }
 
 .percentage {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .change {
@@ -874,11 +882,11 @@ export default {
 }
 
 .change.positive {
-  color: #059669;
+  color: var(--color-success);
 }
 
 .change.negative {
-  color: #dc2626;
+  color: var(--color-danger);
 }
 
 .transactions-card {
@@ -887,84 +895,51 @@ export default {
 }
 
 .transactions-table-container {
-  overflow-y: auto;
+  overflow: auto;
   max-height: 400px;
 }
 
-.transactions-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
+/* Header stays visible while the list scrolls inside the card */
 .transactions-table thead {
   position: sticky;
   top: 0;
-  background: #f8fafc;
+  background: var(--color-surface);
   z-index: 1;
 }
 
-.transactions-table th {
-  text-align: left;
-  padding: 0.625rem 0.75rem;
-  font-weight: 600;
-  color: #475569;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.transactions-table th.text-right {
+.transactions-table th.text-right,
+.transactions-table td.text-right {
   text-align: right;
 }
 
+/* Tighter than the global cells so all five columns fit the half-width card */
+.transactions-table th,
 .transactions-table td {
-  padding: 0.75rem 0.75rem;
-  border-bottom: 1px solid #f1f5f9;
-  font-size: 0.875rem;
-}
-
-.transactions-table tbody tr {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.transactions-table tbody tr:hover {
-  background: #f8fafc;
-}
-
-.transactions-table tbody tr.clickable-row:hover {
-  background: #eff6ff;
+  padding-inline: var(--space-2);
 }
 
 .transaction-id {
   white-space: nowrap;
-  color: #64748b;
-  font-weight: 500;
-  font-family: 'Monaco', 'Courier New', monospace;
-  font-size: 0.813rem;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
 }
 
 .transaction-description {
-  color: #0f172a;
+  color: var(--color-text);
   font-weight: 500;
 }
 
 .transaction-vendor {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .transaction-date {
-  color: #64748b;
+  color: var(--color-muted);
   font-size: 0.813rem;
 }
 
 .transaction-amount {
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.text-right {
-  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
 }
 </style>

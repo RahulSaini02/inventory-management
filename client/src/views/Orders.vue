@@ -5,6 +5,67 @@
       <p>{{ t('orders.description') }}</p>
     </div>
 
+    <!-- Outside the loading chain below: it loads once and fails independently of the orders table -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">
+          {{ t('orders.submitted.title') }}
+          <!-- A count is only meaningful once the list has loaded -->
+          <template v-if="!submittedLoading && !submittedError">({{ submittedOrders.length }})</template>
+        </h3>
+        <span class="section-note">{{ t('orders.submitted.note') }}</span>
+      </div>
+      <div v-if="submittedLoading" class="loading">{{ t('common.loading') }}</div>
+      <div v-else-if="submittedError" class="error">{{ t('orders.submitted.loadFailed') }}</div>
+      <div v-else-if="submittedOrders.length === 0" class="section-empty">{{ t('orders.submitted.empty') }}</div>
+      <RecordCards v-else-if="isPhone" :records="submittedCards" :label="t('orders.submitted.title')">
+        <template #details="{ record }">
+          <div v-for="line in record.source.lines" :key="line.sku" class="item-entry">
+            <span class="item-name">{{ translateProductName(line.name) }}</span>
+            <span class="item-meta">{{ t('orders.quantity') }}: {{ line.quantity }} @ {{ formatMoney(line.unit_cost) }}</span>
+            <span class="item-meta">{{ t('orders.submitted.leadTime') }}: {{ t('orders.submitted.days', { count: line.lead_time_days }) }}</span>
+          </div>
+        </template>
+      </RecordCards>
+      <div v-else class="table-container">
+        <table class="orders-table submitted-table">
+          <thead>
+            <tr>
+              <th class="col-order-number">{{ t('orders.table.orderNumber') }}</th>
+              <th class="col-date">{{ t('orders.submitted.submittedDate') }}</th>
+              <th class="col-items">{{ t('orders.table.items') }}</th>
+              <th class="col-value num">{{ t('orders.table.totalValue') }}</th>
+              <th class="col-date">{{ t('orders.submitted.leadTime') }}</th>
+              <th class="col-date">{{ t('orders.table.expectedDelivery') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="order in submittedOrders" :key="order.id">
+              <td class="col-order-number"><strong>{{ order.order_number }}</strong></td>
+              <td class="col-date">{{ formatDate(order.created_date) }}</td>
+              <td class="col-items">
+                <details class="items-details">
+                  <summary class="items-summary">
+                    {{ t('orders.itemsCount', { count: order.lines.length }) }}
+                  </summary>
+                  <div class="items-dropdown">
+                    <div v-for="line in order.lines" :key="line.sku" class="item-entry">
+                      <span class="item-name">{{ translateProductName(line.name) }}</span>
+                      <span class="item-meta">{{ t('orders.quantity') }}: {{ line.quantity }} @ {{ formatMoney(line.unit_cost) }}</span>
+                      <span class="item-meta">{{ t('orders.submitted.leadTime') }}: {{ t('orders.submitted.days', { count: line.lead_time_days }) }}</span>
+                    </div>
+                  </div>
+                </details>
+              </td>
+              <td class="col-value num"><strong>{{ formatMoney(order.total_cost) }}</strong></td>
+              <td class="col-date">{{ t('orders.submitted.days', { count: order.lead_time_days }) }}</td>
+              <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -31,7 +92,15 @@
         <div class="card-header">
           <h3 class="card-title">{{ t('orders.allOrders') }} ({{ orders.length }})</h3>
         </div>
-        <div class="table-container">
+        <RecordCards v-if="isPhone" :records="orderCards" :label="t('orders.allOrders')">
+          <template #details="{ record }">
+            <div v-for="item in record.source.items" :key="item.lineKey" class="item-entry">
+              <span class="item-name">{{ translateProductName(item.name) }}</span>
+              <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }} @ {{ formatMoney(item.unit_price) }}</span>
+            </div>
+          </template>
+        </RecordCards>
+        <div v-else class="table-container">
           <table class="orders-table">
             <thead>
               <tr>
@@ -41,7 +110,7 @@
                 <th class="col-status">{{ t('orders.table.status') }}</th>
                 <th class="col-date">{{ t('orders.table.orderDate') }}</th>
                 <th class="col-date">{{ t('orders.table.expectedDelivery') }}</th>
-                <th class="col-value">{{ t('orders.table.totalValue') }}</th>
+                <th class="col-value num">{{ t('orders.table.totalValue') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -68,7 +137,7 @@
                 </td>
                 <td class="col-date">{{ formatDate(order.order_date) }}</td>
                 <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
-                <td class="col-value"><strong>{{ formatMoney(order.total_value) }}</strong></td>
+                <td class="col-value num"><strong>{{ formatMoney(order.total_value) }}</strong></td>
               </tr>
             </tbody>
           </table>
@@ -79,16 +148,19 @@
 </template>
 
 <script>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 import { useRequestGuard } from '../composables/useRequestGuard'
 import { formatCurrencyWithDecimals } from '../utils/currency'
 import { parseLocalDate, formatLocalDate } from '../utils/date'
+import { useIsPhone } from '../composables/useIsPhone'
+import RecordCards from '../components/RecordCards.vue'
 
 export default {
   name: 'Orders',
+  components: { RecordCards },
   setup() {
     const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
 
@@ -96,6 +168,22 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+
+    const submittedOrders = ref([])
+    const submittedLoading = ref(true)
+    const submittedError = ref(false)
+
+    // Not tied to the filter watcher: submitted orders ignore the global filters
+    const loadSubmittedOrders = async () => {
+      try {
+        submittedOrders.value = await api.getRestockOrders()
+      } catch (err) {
+        console.error('Failed to load submitted orders', err)
+        submittedError.value = true
+      } finally {
+        submittedLoading.value = false
+      }
+    }
 
     // Use shared filters
     const {
@@ -166,13 +254,56 @@ export default {
       })
     }
 
+    const isPhone = useIsPhone()
+    const field = (key, label, value) => ({ key, label: t(label), value })
+
+    const orderCards = computed(() => orders.value.map(order => ({
+      key: order.id,
+      source: order,
+      title: { label: t('orders.table.orderNumber'), value: order.order_number },
+      badges: [{
+        label: t('orders.table.status'),
+        text: t(`status.${order.status.toLowerCase()}`),
+        class: getOrderStatusClass(order.status)
+      }],
+      fields: [
+        field('customer', 'orders.table.customer', translateCustomerName(order.customer)),
+        field('value', 'orders.table.totalValue', formatMoney(order.total_value)),
+        field('expected', 'orders.table.expectedDelivery', formatDate(order.expected_delivery)),
+        field('items', 'orders.table.items', t('orders.itemsCount', { count: order.items.length }))
+      ],
+      more: [field('date', 'orders.table.orderDate', formatDate(order.order_date))]
+    })))
+
+    const submittedCards = computed(() => submittedOrders.value.map(order => ({
+      key: order.id,
+      source: order,
+      title: { label: t('orders.table.orderNumber'), value: order.order_number },
+      fields: [
+        field('value', 'orders.table.totalValue', formatMoney(order.total_cost)),
+        field('expected', 'orders.table.expectedDelivery', formatDate(order.expected_delivery)),
+        field('items', 'orders.table.items', t('orders.itemsCount', { count: order.lines.length }))
+      ],
+      more: [
+        field('submitted', 'orders.submitted.submittedDate', formatDate(order.created_date)),
+        field('lead', 'orders.submitted.leadTime', t('orders.submitted.days', { count: order.lead_time_days }))
+      ]
+    })))
+
     onMounted(loadOrders)
+    onMounted(loadSubmittedOrders)
 
     return {
       t,
+      isPhone,
+      orderCards,
+      submittedCards,
       loading,
       error,
       orders,
+      submittedOrders,
+      submittedLoading,
+      submittedError,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -189,31 +320,42 @@ export default {
 .orders-table {
   table-layout: fixed;
   width: 100%;
+  /* Below this the card scrolls instead of crushing the columns */
+  min-width: 820px;
 }
 
-/* Column widths */
+/* Column widths are shares, so all seven fit beside the sidebar at 1024px */
 .col-order-number {
-  width: 130px;
+  width: 16%;
 }
 
 .col-customer {
-  width: 180px;
+  width: 18%;
 }
 
 .col-items {
-  width: 200px;
+  width: 12%;
 }
 
 .col-status {
-  width: 130px;
+  width: 14%;
 }
 
 .col-date {
-  width: 140px;
+  width: 13%;
 }
 
 .col-value {
-  width: 120px;
+  width: 14%;
+}
+
+/* The submitted table has no customer or status, so its item list gets the spare width */
+.submitted-table .col-items {
+  width: 31%;
+}
+
+.submitted-table .col-date {
+  width: 13%;
 }
 
 /* Items details styling */
@@ -223,7 +365,7 @@ export default {
 
 .items-summary {
   cursor: pointer;
-  color: #3b82f6;
+  color: var(--color-accent);
   font-weight: 500;
   list-style: none;
   user-select: none;
@@ -247,7 +389,7 @@ export default {
 }
 
 .items-summary:hover {
-  color: #2563eb;
+  color: var(--color-accent);
   text-decoration: underline;
 }
 
@@ -257,8 +399,8 @@ export default {
   top: 100%;
   left: 0;
   margin-top: 0.5rem;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   padding: 0.75rem;
@@ -272,7 +414,7 @@ export default {
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.5rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-subtle);
 }
 
 .item-entry:last-child {
@@ -282,11 +424,27 @@ export default {
 .item-name {
   font-size: 0.875rem;
   font-weight: 500;
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .item-meta {
   font-size: 0.813rem;
-  color: #64748b;
+  color: var(--color-muted);
+}
+
+.section-note,
+.section-empty {
+  font-size: 0.813rem;
+  color: var(--color-muted);
+}
+
+/* This table is short, so a floating dropdown would be clipped by the scroll container */
+.submitted-table .items-dropdown {
+  position: static;
+  min-width: 0;
+}
+
+.submitted-table td {
+  vertical-align: top;
 }
 </style>

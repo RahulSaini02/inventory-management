@@ -14,23 +14,23 @@
         <div class="card-header">
           <h3 class="card-title">{{ t('reports.quarterly') }}</h3>
         </div>
-        <div class="table-container">
+        <ScrollTable :label="t('reports.quarterly')">
           <table class="reports-table">
             <thead>
               <tr>
                 <th>{{ t('reports.quarter') }}</th>
-                <th>{{ t('reports.totalOrders') }}</th>
-                <th>{{ t('reports.totalRevenue') }}</th>
-                <th>{{ t('reports.avgOrderValue') }}</th>
+                <th class="num">{{ t('reports.totalOrders') }}</th>
+                <th class="num">{{ t('reports.totalRevenue') }}</th>
+                <th class="num">{{ t('reports.avgOrderValue') }}</th>
                 <th>{{ t('reports.fulfillmentRate') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="q in quarterlyData" :key="q.quarter">
                 <td><strong>{{ q.quarter }}</strong></td>
-                <td>{{ q.total_orders }}</td>
-                <td>{{ formatMoney(q.total_revenue) }}</td>
-                <td>{{ formatMoney(q.avg_order_value) }}</td>
+                <td class="num">{{ q.total_orders }}</td>
+                <td class="num">{{ formatMoney(q.total_revenue) }}</td>
+                <td class="num">{{ formatMoney(q.avg_order_value) }}</td>
                 <td>
                   <span :class="getFulfillmentClass(q.fulfillment_rate)">
                     {{ q.fulfillment_rate }}%
@@ -39,7 +39,7 @@
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollTable>
       </div>
 
       <!-- Monthly Trends Chart -->
@@ -49,12 +49,20 @@
         </div>
         <div class="chart-container">
           <div class="bar-chart">
-            <div v-for="month in monthlyData" :key="month.month" class="bar-wrapper">
+            <!-- The whole column is the hit target, so quiet months can be read too -->
+            <div
+              v-for="month in monthlyData"
+              :key="month.month"
+              class="bar-wrapper"
+              tabindex="0"
+              role="img"
+              :aria-label="describeTooltip(monthContent(month))"
+              v-on="tooltipEvents(() => monthContent(month), barAnchor)"
+            >
               <div class="bar-container">
                 <div
                   class="bar"
                   :style="{ height: getBarHeight(month.revenue) + 'px' }"
-                  :title="formatMoney(month.revenue)"
                 ></div>
               </div>
               <div class="bar-label">{{ formatMonth(month.month) }}</div>
@@ -68,34 +76,34 @@
         <div class="card-header">
           <h3 class="card-title">{{ t('reports.monthOverMonth') }}</h3>
         </div>
-        <div class="table-container">
+        <ScrollTable :label="t('reports.monthOverMonth')">
           <table class="reports-table">
             <thead>
               <tr>
                 <th>{{ t('reports.month') }}</th>
-                <th>{{ t('reports.orders') }}</th>
-                <th>{{ t('reports.revenue') }}</th>
-                <th>{{ t('reports.change') }}</th>
-                <th>{{ t('reports.growthRate') }}</th>
+                <th class="num">{{ t('reports.orders') }}</th>
+                <th class="num">{{ t('reports.revenue') }}</th>
+                <th class="num">{{ t('reports.change') }}</th>
+                <th class="num">{{ t('reports.growthRate') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="row in trendRows" :key="row.month">
                 <td><strong>{{ formatMonth(row.month) }}</strong></td>
-                <td>{{ row.order_count }}</td>
-                <td>{{ formatMoney(row.revenue) }}</td>
-                <td>
+                <td class="num">{{ row.order_count }}</td>
+                <td class="num">{{ formatMoney(row.revenue) }}</td>
+                <td class="num">
                   <span v-if="row.change !== null" :class="getChangeClass(row.change)">{{ formatChange(row.change) }}</span>
                   <span v-else>-</span>
                 </td>
-                <td>
+                <td class="num">
                   <span v-if="row.growth !== null" :class="getChangeClass(row.change)">{{ formatGrowth(row.growth) }}</span>
                   <span v-else>-</span>
                 </td>
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollTable>
       </div>
 
       <!-- Summary Stats -->
@@ -118,6 +126,8 @@
         </div>
       </div>
     </div>
+
+    <ChartTooltip :tooltip="tooltip" />
   </div>
 </template>
 
@@ -129,13 +139,18 @@ import { useI18n } from '../composables/useI18n'
 import { useRequestGuard } from '../composables/useRequestGuard'
 import { formatCurrencyWithDecimals } from '../utils/currency'
 import { formatLocalDate } from '../utils/date'
+import ScrollTable from '../components/ScrollTable.vue'
+import ChartTooltip from '../components/ChartTooltip.vue'
+import { useChartTooltip, describeTooltip } from '../composables/useChartTooltip'
 
 export default {
   name: 'Reports',
+  components: { ScrollTable, ChartTooltip },
   setup() {
     const { t, currentLocale, currentCurrency } = useI18n()
     const { selectedPeriod, selectedLocation, selectedCategory, selectedStatus, getCurrentFilters } = useFilters()
 
+    const { tooltip, tooltipEvents, hideTooltip } = useChartTooltip()
     const loading = ref(true)
     const error = ref(null)
     const quarterlyData = ref([])
@@ -147,6 +162,7 @@ export default {
       try {
         loading.value = true
         error.value = null
+        hideTooltip()
         const filters = getCurrentFilters()
         const [quarterly, monthly] = await Promise.all([
           api.getQuarterlyReports(filters),
@@ -194,6 +210,21 @@ export default {
       { year: 'numeric', month: 'short' }
     )
 
+    const monthContent = (month) => ({
+      title: formatMonth(month.month),
+      rows: [
+        { label: t('reports.revenue'), value: formatMoney(month.revenue) },
+        { label: t('reports.orders'), value: month.order_count },
+        { label: t('status.delivered'), value: month.delivered_count }
+      ]
+    })
+
+    // Point at the top of the bar, not the top of its full-height column
+    const barAnchor = (column) => {
+      const rect = column.querySelector('.bar').getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top }
+    }
+
     const getFulfillmentClass = (rate) => {
       if (rate >= 90) return 'badge success'
       return rate >= 75 ? 'badge warning' : 'badge danger'
@@ -219,6 +250,11 @@ export default {
       avgMonthlyRevenue,
       bestQuarter,
       getBarHeight,
+      tooltip,
+      tooltipEvents,
+      describeTooltip,
+      monthContent,
+      barAnchor,
       formatMoney,
       formatChange,
       formatGrowth,
@@ -231,55 +267,11 @@ export default {
 </script>
 
 <style scoped>
-.reports {
-  padding: 0;
-}
-
-.card {
-  background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.card-header {
-  margin-bottom: 1.5rem;
-}
-
-.card-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #0f172a;
-  margin: 0;
-}
-
-.reports-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.reports-table th {
-  background: #f8fafc;
-  padding: 0.75rem;
-  text-align: left;
-  font-weight: 600;
-  color: #64748b;
-  border-bottom: 2px solid #e2e8f0;
-}
-
-.reports-table td {
-  padding: 0.75rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.reports-table tr:hover {
-  background: #f8fafc;
-}
-
 .chart-container {
-  padding: 2rem 1rem;
-  min-height: 300px;
+  padding-top: var(--space-4);
+  /* Room under the plot for the rotated month labels */
+  padding-bottom: var(--space-5);
+  overflow-x: auto;
 }
 
 .bar-chart {
@@ -287,7 +279,7 @@ export default {
   align-items: flex-end;
   justify-content: space-around;
   height: 250px;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .bar-wrapper {
@@ -296,6 +288,8 @@ export default {
   align-items: center;
   flex: 1;
   max-width: 80px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .bar-container {
@@ -307,101 +301,41 @@ export default {
 
 .bar {
   width: 100%;
-  background: linear-gradient(to top, #3b82f6, #60a5fa);
+  background: var(--color-accent);
   border-radius: 4px 4px 0 0;
-  transition: all 0.3s;
-  cursor: pointer;
+  transition: height 0.3s, background-color 0.2s;
 }
 
-.bar:hover {
-  background: linear-gradient(to top, #2563eb, #3b82f6);
+.bar-wrapper:hover .bar,
+.bar-wrapper:focus-visible .bar {
+  background: var(--color-accent-hover);
 }
 
 .bar-label {
-  margin-top: 0.5rem;
-  font-size: 0.75rem;
-  color: #64748b;
+  margin-top: var(--space-5);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
   text-align: center;
   transform: rotate(-45deg);
   white-space: nowrap;
-  margin-top: 1.5rem;
 }
 
 .stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1rem;
-  margin-top: 1.5rem;
-}
-
-.stat-card {
-  background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  border-left: 4px solid #3b82f6;
-}
-
-.stat-label {
-  font-size: 0.875rem;
-  color: #64748b;
-  margin-bottom: 0.5rem;
-}
-
-.stat-value {
-  font-size: 1.875rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.badge {
-  padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.badge.success {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.badge.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.badge.danger {
-  background: #fee2e2;
-  color: #991b1b;
+  margin-bottom: 0;
 }
 
 .positive-change {
-  color: #16a34a;
+  color: var(--color-success);
   font-weight: 600;
 }
 
 .negative-change {
-  color: #dc2626;
+  color: var(--color-danger);
   font-weight: 600;
-}
-
-.loading {
-  text-align: center;
-  padding: 3rem;
-  color: #64748b;
 }
 
 .no-data {
   text-align: center;
-  color: #64748b;
-}
-
-.error {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 1rem;
-  border-radius: 8px;
-  margin: 1rem 0;
+  color: var(--color-muted);
 }
 </style>

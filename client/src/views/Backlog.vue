@@ -31,11 +31,12 @@
         <div class="card-header">
           <h3 class="card-title">{{ t('backlog.items') }}</h3>
         </div>
-        <div v-if="backlogItems.length === 0" style="padding: 3rem; text-align: center;">
-          <p style="font-size: 1.125rem; color: #10b981; font-weight: 600;">
+        <div v-if="backlogItems.length === 0" class="empty-state">
+          <p style="color: var(--color-success); font-weight: 600;">
             {{ t('dashboard.inventoryShortages.noShortages') }}
           </p>
         </div>
+        <RecordCards v-else-if="isPhone" :records="backlogCards" :label="t('backlog.items')" />
         <div v-else class="table-container">
           <table>
             <thead>
@@ -43,8 +44,8 @@
                 <th>{{ t('dashboard.inventoryShortages.orderId') }}</th>
                 <th>{{ t('dashboard.inventoryShortages.sku') }}</th>
                 <th>{{ t('dashboard.inventoryShortages.itemName') }}</th>
-                <th>{{ t('dashboard.inventoryShortages.quantityNeeded') }}</th>
-                <th>{{ t('dashboard.inventoryShortages.quantityAvailable') }}</th>
+                <th class="num">{{ t('dashboard.inventoryShortages.quantityNeeded') }}</th>
+                <th class="num">{{ t('dashboard.inventoryShortages.quantityAvailable') }}</th>
                 <th>{{ t('dashboard.inventoryShortages.shortage') }}</th>
                 <th>{{ t('dashboard.inventoryShortages.daysDelayed') }}</th>
                 <th>{{ t('dashboard.inventoryShortages.priority') }}</th>
@@ -55,15 +56,15 @@
                 <td><strong>{{ item.order_id }}</strong></td>
                 <td><strong>{{ item.item_sku }}</strong></td>
                 <td>{{ translateProductName(item.item_name) }}</td>
-                <td>{{ item.quantity_needed }}</td>
-                <td>{{ item.quantity_available }}</td>
+                <td class="num">{{ item.quantity_needed }}</td>
+                <td class="num">{{ item.quantity_available }}</td>
                 <td>
                   <span class="badge danger">
                     {{ item.quantity_needed - item.quantity_available }} {{ t('dashboard.inventoryShortages.unitsShort') }}
                   </span>
                 </td>
                 <td>
-                  <span :style="{ color: item.days_delayed > 7 ? '#ef4444' : '#f59e0b' }">
+                  <span :style="{ color: item.days_delayed > 7 ? 'var(--color-danger)' : 'var(--color-warning)' }">
                     {{ item.days_delayed }} {{ t('dashboard.inventoryShortages.days') }}
                   </span>
                 </td>
@@ -87,9 +88,12 @@ import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 import { useRequestGuard } from '../composables/useRequestGuard'
+import { useIsPhone } from '../composables/useIsPhone'
+import RecordCards from '../components/RecordCards.vue'
 
 export default {
   name: 'Backlog',
+  components: { RecordCards },
   setup() {
     const { t, translateProductName } = useI18n()
     const loading = ref(true)
@@ -125,10 +129,33 @@ export default {
       return backlogItems.value.filter(item => item.priority === priority)
     }
 
+    const isPhone = useIsPhone()
+    const label = (key) => t(`dashboard.inventoryShortages.${key}`)
+    const field = (key, value, color) => ({ key, label: label(key), value, color })
+
+    const backlogCards = computed(() => backlogItems.value.map(item => ({
+      key: item.id,
+      source: item,
+      title: { label: label('itemName'), value: translateProductName(item.item_name) },
+      badges: [{ label: label('priority'), text: t(`priority.${item.priority}`), class: item.priority }],
+      fields: [
+        field('orderId', item.order_id),
+        field('shortage', `${item.quantity_needed - item.quantity_available} ${label('unitsShort')}`, 'var(--color-danger-text)'),
+        field('daysDelayed', `${item.days_delayed} ${label('days')}`, item.days_delayed > 7 ? 'var(--color-danger)' : 'var(--color-warning)')
+      ],
+      more: [
+        field('sku', item.item_sku),
+        field('quantityNeeded', item.quantity_needed),
+        field('quantityAvailable', item.quantity_available)
+      ]
+    })))
+
     onMounted(loadBacklog)
 
     return {
       t,
+      isPhone,
+      backlogCards,
       translateProductName,
       loading,
       error,

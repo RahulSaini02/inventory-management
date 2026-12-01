@@ -4,12 +4,19 @@ export default {
     overview: 'Overview',
     inventory: 'Inventory',
     orders: 'Orders',
+    restocking: 'Restocking',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
     backlog: 'Backlog',
     reports: 'Reports',
     companyName: 'Catalyst Components',
-    subtitle: 'Inventory Management System'
+    subtitle: 'Inventory Management System',
+    // Sidebar group headings
+    groups: {
+      stock: 'Stock',
+      fulfilment: 'Fulfilment',
+      money: 'Money'
+    }
   },
 
   // Dashboard
@@ -136,6 +143,51 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    },
+    submitted: {
+      title: 'Submitted Orders',
+      note: 'Restocking orders. Global filters do not apply to this section.',
+      empty: 'No restocking orders have been submitted yet.',
+      loadFailed: 'Could not load submitted orders',
+      submittedDate: 'Submitted',
+      leadTime: 'Lead Time',
+      days: '{count} days'
+    }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Spend a budget on the most urgent forecast shortfalls',
+    budget: 'Budget',
+    fullCoverage: 'Full coverage: {amount}',
+    orderCost: 'Order Cost',
+    remaining: 'Remaining',
+    itemsToOrder: 'Items to Order',
+    recommendations: 'Recommendations',
+    empty: 'No shortfalls for the selected location and category.',
+    unfunded: 'Unfunded',
+    partial: 'Partial',
+    placeOrder: 'Place Order',
+    placing: 'Placing order...',
+    success: 'Order {orderNumber} was placed.',
+    viewOrders: 'View in Orders',
+    loadFailed: 'Could not load recommendations',
+    submitFailed: 'Could not place the order. Please try again.',
+    nothingAffordable: 'Nothing can be ordered within this budget.',
+    retry: 'Retry',
+    table: {
+      item: 'Item',
+      sku: 'SKU',
+      trend: 'Trend',
+      onHand: 'On Hand',
+      reorderPoint: 'Reorder Point',
+      forecast: 'Forecast',
+      shortfall: 'Shortfall',
+      orderQty: 'Order Qty',
+      unitCost: 'Unit Cost',
+      lineCost: 'Line Cost',
+      leadTime: 'Lead Time'
     }
   },
 
@@ -386,6 +438,22 @@ export default {
     growthRate: 'Growth Rate',
     avgMonthlyRevenue: 'Avg Monthly Revenue',
     bestQuarter: 'Best Performing Quarter'
+  },
+
+  // Row labels in chart tooltips
+  chartTooltip: {
+    amount: 'Amount',
+    value: 'Value',
+    orders: 'Orders',
+    shareOfTotal: 'Share of total'
+  },
+
+  // Phone and narrow-screen table controls
+  responsiveTable: {
+    showMore: 'More details',
+    showLess: 'Fewer details',
+    viewDetails: 'View details',
+    scrollHint: 'Scroll sideways to see more columns.'
   },
 
   // Common

@@ -203,87 +203,25 @@ const close = () => emit('close')
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  padding: 1rem;
-}
-
 .modal-container {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
   max-width: 560px;
-  width: 100%;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.modal-header,
-.modal-footer {
-  display: flex;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-}
-
-.modal-header {
-  justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.modal-footer {
-  justify-content: flex-end;
-  gap: 0.75rem;
-  border-top: 1px solid #e2e8f0;
-}
-
-.modal-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.close-button {
-  background: none;
-  border: none;
-  color: #64748b;
-  cursor: pointer;
-  padding: 0.5rem;
-  display: flex;
-  border-radius: 6px;
-}
-
-.close-button:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.modal-body {
-  padding: 1.5rem;
-  overflow-y: auto;
 }
 
 .item-summary {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 0.875rem 1rem;
   margin-bottom: 1rem;
   font-size: 0.875rem;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .item-summary strong {
-  color: #0f172a;
+  color: var(--color-text);
 }
 
 .form-error {
@@ -310,84 +248,26 @@ const close = () => emit('close')
 label {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
-  font-size: 0.813rem;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
   font-weight: 600;
-  color: #475569;
-}
-
-input,
-textarea {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font: inherit;
-  font-weight: 400;
-  font-size: 0.875rem;
-  color: #0f172a;
-}
-
-input:focus,
-textarea:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  color: var(--color-text-secondary);
 }
 
 .form-total {
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--color-text-secondary);
 }
 
 dt {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748b;
-  margin-bottom: 0.25rem;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-muted);
+  margin-bottom: var(--space-1);
 }
 
 dd {
-  font-size: 0.938rem;
-  color: #0f172a;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
-}
-
-.btn-secondary,
-.btn-primary {
-  padding: 0.625rem 1.25rem;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.btn-secondary {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #334155;
-}
-
-.btn-primary {
-  background: #3b82f6;
-  border: 1px solid #3b82f6;
-  color: white;
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
 }
 </style>

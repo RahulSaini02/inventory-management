@@ -1,8 +1,8 @@
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from itertools import count
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
@@ -147,6 +147,116 @@ class CreateTaskRequest(BaseModel):
     priority: Literal['high', 'medium', 'low'] = 'medium'
     dueDate: date
 
+# Far above any real order, and small enough that converting to cents cannot overflow
+MAX_RESTOCK_BUDGET = 1e12
+
+class RestockLine(BaseModel):
+    sku: str
+    name: str
+    category: str
+    warehouse: str
+    trend: str
+    quantity_on_hand: int
+    reorder_point: int
+    forecasted_demand: int
+    shortfall: int
+    quantity: int
+    unit_cost: float
+    line_cost: float
+    lead_time_days: int
+
+class RestockRecommendations(BaseModel):
+    budget: float
+    total_cost: float
+    remaining_budget: float
+    full_coverage_cost: float
+    lines: List[RestockLine]
+
+class CreateRestockOrderRequest(BaseModel):
+    budget: float = Field(gt=0, le=MAX_RESTOCK_BUDGET, allow_inf_nan=False)
+    warehouse: Optional[str] = None
+    category: Optional[str] = None
+
+class RestockOrder(BaseModel):
+    id: str
+    order_number: str
+    status: str
+    created_date: str
+    expected_delivery: str
+    lead_time_days: int
+    total_cost: float
+    lines: List[RestockLine]
+
+# Demo assumption: the mock data has no supplier lead times, so they are fixed per category
+LEAD_TIME_DAYS = {
+    'Power Supplies': 7,
+    'Sensors': 10,
+    'Controllers': 12,
+    'Circuit Boards': 14,
+    'Actuators': 21,
+}
+DEFAULT_LEAD_TIME_DAYS = 14
+TREND_RANK = {'increasing': 0, 'stable': 1, 'decreasing': 2}
+
+# Restocking orders live in memory only, like tasks
+restock_orders: list = []
+restock_order_ids = count(1)
+
+def recommend_restock(budget: float, warehouse: Optional[str] = None, category: Optional[str] = None) -> dict:
+    """Spend a budget on the most urgent shortfalls in the demand forecast"""
+    stock = {item["sku"]: item for item in apply_filters(inventory_items, warehouse, category)}
+
+    candidates = []
+    for forecast in demand_forecasts:
+        item = stock.get(forecast["item_sku"])
+        if not item:
+            continue
+        # Enough to meet forecast demand and still be left holding the reorder point
+        shortfall = forecast["forecasted_demand"] + item["reorder_point"] - item["quantity_on_hand"]
+        if shortfall <= 0:
+            continue
+        candidates.append({
+            "sku": item["sku"],
+            "name": item["name"],
+            "category": item["category"],
+            "warehouse": item["warehouse"],
+            "trend": forecast["trend"],
+            "quantity_on_hand": item["quantity_on_hand"],
+            "reorder_point": item["reorder_point"],
+            "forecasted_demand": forecast["forecasted_demand"],
+            "shortfall": shortfall,
+            "unit_cost": item["unit_cost"],
+            "lead_time_days": LEAD_TIME_DAYS.get(item["category"], DEFAULT_LEAD_TIME_DAYS),
+        })
+
+    # Urgency: already at/below reorder point, then demand trend, then size of the gap
+    candidates.sort(key=lambda c: (
+        c["quantity_on_hand"] > c["reorder_point"],
+        TREND_RANK.get(c["trend"], len(TREND_RANK)),
+        -c["shortfall"],
+        c["sku"],
+    ))
+
+    # Money is handled in whole cents so float error cannot overspend or drop a unit
+    budget_cents = int(round(budget * 100, 4))
+    remaining = budget_cents
+    full_coverage = 0
+    for line in candidates:
+        unit_cents = round(line["unit_cost"] * 100)
+        full_coverage += unit_cents * line["shortfall"]
+        # Partial quantities are allowed; an unaffordable item does not stop cheaper ones
+        line["quantity"] = min(line["shortfall"], remaining // unit_cents)
+        line["line_cost"] = line["quantity"] * unit_cents / 100
+        remaining -= line["quantity"] * unit_cents
+
+    return {
+        "budget": budget,
+        "total_cost": (budget_cents - remaining) / 100,
+        "remaining_budget": remaining / 100,
+        "full_coverage_cost": full_coverage / 100,
+        "lines": candidates,
+    }
+
 # Tasks live in memory only, like the rest of the mock data
 tasks: list = []
 task_ids = count(1)
@@ -234,6 +344,46 @@ def get_purchase_order(backlog_item_id: str):
     order = next((po for po in purchase_orders if po["backlog_item_id"] == backlog_item_id), None)
     if not order:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+    return order
+
+@app.get("/api/restock/recommendations", response_model=RestockRecommendations)
+def get_restock_recommendations(
+    budget: float = Query(ge=0, le=MAX_RESTOCK_BUDGET, allow_inf_nan=False),
+    warehouse: Optional[str] = None,
+    category: Optional[str] = None
+):
+    """Recommend items to restock within a budget"""
+    return recommend_restock(budget, warehouse, category)
+
+@app.get("/api/restock/orders", response_model=List[RestockOrder])
+def get_restock_orders():
+    """Get submitted restocking orders, newest first"""
+    return restock_orders
+
+@app.post("/api/restock/orders", response_model=RestockOrder, status_code=201)
+def create_restock_order(request: CreateRestockOrderRequest):
+    """Submit a restocking order for the recommendations at this budget"""
+    # Lines are recomputed here so the client cannot choose prices or quantities
+    recommendation = recommend_restock(request.budget, request.warehouse, request.category)
+    lines = [line for line in recommendation["lines"] if line["quantity"] > 0]
+    if not lines:
+        raise HTTPException(status_code=400, detail="Nothing to order within this budget")
+
+    number = next(restock_order_ids)
+    created = datetime.now()
+    # The order is complete only when its slowest line arrives
+    lead_time = max(line["lead_time_days"] for line in lines)
+    order = {
+        "id": f"restock-{number}",
+        "order_number": f"RST-{number:04d}",
+        "status": "Submitted",
+        "created_date": created.isoformat(timespec="seconds"),
+        "expected_delivery": (created + timedelta(days=lead_time)).isoformat(timespec="seconds"),
+        "lead_time_days": lead_time,
+        "total_cost": recommendation["total_cost"],
+        "lines": lines,
+    }
+    restock_orders.insert(0, order)
     return order
 
 def find_task(task_id: str) -> dict:
