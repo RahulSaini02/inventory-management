@@ -45,8 +45,14 @@ export function useChartTooltip() {
   // `getContent` runs at event time. `anchorFor(element)` places the tooltip when there
   // is no pointer (keyboard focus, scrolling).
   const tooltipEvents = (getContent, anchorFor = topCentre) => {
-    const atPointer = (event) =>
-      show(event.currentTarget, getContent(), { x: event.clientX, y: event.clientY }, anchorFor)
+    const atPointer = (event) => {
+      const element = event.currentTarget
+      // A click from assistive technology or element.click() has no real pointer position
+      // (detail 0, coordinates 0,0); anchor to the mark instead of the viewport corner
+      const synthetic = event.type === 'click' && event.detail === 0
+      const point = synthetic ? anchorFor(element) : { x: event.clientX, y: event.clientY }
+      show(element, getContent(), point, anchorFor)
+    }
     // A finger "enters" and "leaves" around every tap and swipe, so hover is for mouse and pen
     const hover = (event) => { if (event.pointerType !== 'touch') atPointer(event) }
     return {
