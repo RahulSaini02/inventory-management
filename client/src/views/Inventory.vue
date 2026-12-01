@@ -33,17 +33,24 @@
             </button>
           </div>
         </div>
-        <div class="table-container">
+        <RecordCards
+          v-if="isPhone"
+          :records="itemCards"
+          :label="t('inventory.stockLevels')"
+          openable
+          @open="showItemDetail"
+        />
+        <div v-else class="table-container">
           <table>
             <thead>
               <tr>
                 <th>{{ t('inventory.table.sku') }}</th>
                 <th>{{ t('inventory.table.itemName') }}</th>
                 <th>{{ t('inventory.table.category') }}</th>
-                <th>{{ t('inventory.table.quantityOnHand') }}</th>
-                <th>{{ t('inventory.table.reorderPoint') }}</th>
-                <th>{{ t('inventory.table.unitCost') }}</th>
-                <th>{{ t('inventory.table.totalValue') }}</th>
+                <th class="num">{{ t('inventory.table.quantityOnHand') }}</th>
+                <th class="num">{{ t('inventory.table.reorderPoint') }}</th>
+                <th class="num">{{ t('inventory.table.unitCost') }}</th>
+                <th class="num">{{ t('inventory.table.totalValue') }}</th>
                 <th>{{ t('inventory.table.location') }}</th>
                 <th>{{ t('inventory.table.status') }}</th>
               </tr>
@@ -58,10 +65,10 @@
                 <td><strong>{{ item.sku }}</strong></td>
                 <td>{{ translateProductName(item.name) }}</td>
                 <td>{{ translateCategory(item.category) }}</td>
-                <td><strong>{{ item.quantity_on_hand }}</strong></td>
-                <td>{{ item.reorder_point }}</td>
-                <td>{{ currencySymbol }}{{ item.unit_cost.toFixed(2) }}</td>
-                <td><strong>{{ currencySymbol }}{{ (item.quantity_on_hand * item.unit_cost).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}</strong></td>
+                <td class="num"><strong>{{ item.quantity_on_hand }}</strong></td>
+                <td class="num">{{ item.reorder_point }}</td>
+                <td class="num">{{ formatMoney(item.unit_cost) }}</td>
+                <td class="num"><strong>{{ formatMoney(item.quantity_on_hand * item.unit_cost) }}</strong></td>
                 <td>{{ translateWarehouse(item.location) }}</td>
                 <td>
                   <span :class="['badge', getStockStatusClass(item)]">
@@ -88,19 +95,22 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { useRequestGuard } from '../composables/useRequestGuard'
+import { formatCurrencyWithDecimals } from '../utils/currency'
 import InventoryDetailModal from '../components/InventoryDetailModal.vue'
+import RecordCards from '../components/RecordCards.vue'
+import { useIsPhone } from '../composables/useIsPhone'
 
 export default {
   name: 'Inventory',
   components: {
-    InventoryDetailModal
+    InventoryDetailModal,
+    RecordCards
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
 
-    const currencySymbol = computed(() => {
-      return currentCurrency.value === 'JPY' ? '¥' : '$'
-    })
+    const formatMoney = (value) => formatCurrencyWithDecimals(value, currentCurrency.value, 2)
 
     const loading = ref(true)
     const error = ref(null)
@@ -149,19 +159,24 @@ export default {
       })
     })
 
+    const nextRequest = useRequestGuard()
+
     const loadInventory = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
         // Inventory doesn't support month/status filters, only warehouse and category
-        items.value = await api.getInventory({
+        const data = await api.getInventory({
           warehouse: filters.warehouse,
           category: filters.category
         })
+        if (isCurrent()) items.value = data
       } catch (err) {
-        error.value = 'Failed to load inventory: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load inventory: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
     }
 
@@ -201,10 +216,34 @@ export default {
       showItemModal.value = true
     }
 
+    const isPhone = useIsPhone()
+    const field = (key, label, value) => ({ key, label: t(`inventory.table.${label}`), value })
+
+    // Built from filteredItems so phones keep the search and the status sort order
+    const itemCards = computed(() => filteredItems.value.map(item => ({
+      key: item.id,
+      source: item,
+      title: { label: t('inventory.table.itemName'), value: translateProductName(item.name) },
+      badges: [{ label: t('inventory.table.status'), text: getStockStatus(item), class: getStockStatusClass(item) }],
+      fields: [
+        field('sku', 'sku', item.sku),
+        field('qty', 'quantityOnHand', item.quantity_on_hand),
+        field('location', 'location', translateWarehouse(item.location))
+      ],
+      more: [
+        field('category', 'category', translateCategory(item.category)),
+        field('reorder', 'reorderPoint', item.reorder_point),
+        field('unitCost', 'unitCost', formatMoney(item.unit_cost)),
+        field('total', 'totalValue', formatMoney(item.quantity_on_hand * item.unit_cost))
+      ]
+    })))
+
     onMounted(loadInventory)
 
     return {
       t,
+      isPhone,
+      itemCards,
       loading,
       error,
       items,
@@ -216,7 +255,7 @@ export default {
       showItemModal,
       selectedItem,
       showItemDetail,
-      currencySymbol,
+      formatMoney,
       translateProductName,
       translateWarehouse
     }
@@ -225,40 +264,12 @@ export default {
 </script>
 
 <style scoped>
-.page-header {
-  margin-bottom: 1.5rem;
-}
-
-.page-header h2 {
-  margin-bottom: 0.25rem;
-}
-
-.page-header p {
-  color: #64748b;
-  font-size: 0.875rem;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.card-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #0f172a;
-  margin: 0;
-}
-
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 300px;
+  width: 300px;
+  max-width: 100%;
 }
 
 .search-icon {
@@ -266,30 +277,14 @@ export default {
   left: 0.75rem;
   width: 18px;
   height: 18px;
-  color: #94a3b8;
+  color: var(--color-faint);
   pointer-events: none;
 }
 
+/* Room for the icon on the left and the clear button on the right */
 .search-input {
   width: 100%;
-  padding: 0.5rem 2.5rem 0.5rem 2.5rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  color: #0f172a;
-  background: #f8fafc;
-  transition: all 0.2s;
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: #3b82f6;
-  background: white;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.search-input::placeholder {
-  color: #94a3b8;
+  padding: 0 2.5rem;
 }
 
 .clear-search {
@@ -302,38 +297,18 @@ export default {
   background: transparent;
   border: none;
   border-radius: 4px;
-  color: #94a3b8;
+  color: var(--color-faint);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .clear-search:hover {
-  background: #e2e8f0;
-  color: #64748b;
+  background: var(--color-border);
+  color: var(--color-muted);
 }
 
 .clear-search svg {
   width: 18px;
   height: 18px;
-}
-
-.loading,
-.error {
-  padding: 2rem;
-  text-align: center;
-  color: #64748b;
-}
-
-.error {
-  color: #ef4444;
-}
-
-.clickable-row {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.clickable-row:hover {
-  background: #eff6ff !important;
 }
 </style>

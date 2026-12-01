@@ -13,23 +13,12 @@
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.inventoryTurnover') }}</span>
-            </div>
-            <div class="kpi-value">4.2</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 4.5 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" style="width: 93.33%"></div>
-            </div>
-          </div>
-
-          <div class="kpi-card">
-            <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.ordersFulfilled') }}</span>
             </div>
-            <div class="kpi-value">{{ ordersData.fulfilled }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ ordersData.goal }} ({{ calculatePercentage(ordersData.fulfilled, ordersData.goal) }}%)</div>
+            <div class="kpi-value">{{ kpis.delivered }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.deliveredOfTotal', { total: kpis.total, percent: formatPercent(kpis.deliveredRate) }) }}</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: calculatePercentage(ordersData.fulfilled, ordersData.goal) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: (kpis.deliveredRate || 0) + '%' }"></div>
             </div>
           </div>
 
@@ -37,10 +26,10 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.orderFillRate') }}</span>
             </div>
-            <div class="kpi-value">{{ fillRate }}%</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 95% ({{ fillRate - 95 > 0 ? '+' : '' }}{{ (fillRate - 95).toFixed(2) }}%)</div>
+            <div class="kpi-value">{{ formatPercent(kpis.fillRate) }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.fillRateTarget', { target: FILL_RATE_TARGET }) }}</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress success" :style="{ width: (fillRate / 95 * 100) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: Math.min((kpis.fillRate || 0) / FILL_RATE_TARGET * 100, 100) + '%' }"></div>
             </div>
           </div>
 
@@ -48,22 +37,22 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t(selectedPeriod === 'all' ? 'dashboard.kpi.revenueYTD' : 'dashboard.kpi.revenueMTD') }}</span>
             </div>
-            <div class="kpi-value">{{ formatCurrency(Math.round(summary.total_orders_value), selectedCurrency) }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ formatCurrency(revenueGoal, selectedCurrency) }} ({{ summary.total_orders_value > revenueGoal ? '+' : '' }}{{ ((summary.total_orders_value / revenueGoal - 1) * 100).toFixed(1) }}%)</div>
+            <div class="kpi-value">{{ formatCurrency(summary.total_orders_value || 0, selectedCurrency) }}</div>
+            <div class="kpi-goal">
+              {{ t(isRevenueSubset ? 'dashboard.kpi.companyTarget' : 'dashboard.kpi.staticTarget', { target: formatCurrency(revenueGoal, selectedCurrency) }) }}
+              <template v-if="!isRevenueSubset">({{ revenueVariance }})</template>
+            </div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: Math.min((summary.total_orders_value / revenueGoal * 100), 100) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: Math.min(((summary.total_orders_value || 0) / revenueGoal * 100), 100) + '%' }"></div>
             </div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.avgProcessingTime') }}</span>
+              <span class="kpi-label">{{ t('dashboard.kpi.avgDeliveryTime') }}</span>
             </div>
-            <div class="kpi-value">2.8</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 3.0 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress success" style="width: 93.33%"></div>
-            </div>
+            <div class="kpi-value">{{ formatDays(orderHealthMetrics.avgFulfillmentDays) }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.basedOnDelivered', { count: orderHealthMetrics.datedDeliveries }) }}</div>
           </div>
         </div>
       </div>
@@ -86,29 +75,34 @@
               <div class="order-health-chart">
                 <svg viewBox="0 0 200 200" class="donut-svg-compact">
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#e2e8f0" stroke-width="25"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#10b981" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.delivered)} 408`"
-                    stroke-dashoffset="0" transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#3b82f6" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.shipped)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered)}`"
-                    transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#f59e0b" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.processing)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped)}`"
-                    transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#ef4444" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.backordered)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped) + getCircleSegment(statusData.processing)}`"
-                    transform="rotate(-90 100 100)"/>
+                  <!-- One focusable arc per status that has orders -->
+                  <circle
+                    v-for="segment in donutSegments"
+                    :key="segment.key"
+                    class="donut-segment"
+                    cx="100" cy="100" r="65" fill="none" stroke-width="25"
+                    :stroke="segment.color"
+                    :stroke-dasharray="`${segment.length} ${CIRCUMFERENCE}`"
+                    :stroke-dashoffset="-segment.offset"
+                    transform="rotate(-90 100 100)"
+                    tabindex="0"
+                    role="img"
+                    :aria-label="describeTooltip(statusContent(segment))"
+                    v-on="tooltipEvents(() => statusContent(segment), arcAnchor(segment))"
+                  />
                   <text x="100" y="90" text-anchor="middle" class="donut-center-label">{{ t('dashboard.orderHealth.total') }}</text>
                   <text x="100" y="120" text-anchor="middle" class="donut-center-value">{{ orderHealthMetrics.totalOrders }}</text>
                 </svg>
                 <div class="donut-legend-compact">
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #10b981"></span>{{ t('status.delivered') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #3b82f6"></span>{{ t('status.shipped') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #f59e0b"></span>{{ t('status.processing') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #ef4444"></span>{{ t('status.backordered') }}</div>
+                  <!-- Not tab stops (the arcs are), but an easier target for hover and tap -->
+                  <div
+                    v-for="status in STATUS_SERIES"
+                    :key="status.key"
+                    class="legend-item-compact"
+                    v-on="statusData[status.key] ? tooltipEvents(() => statusContent(status)) : {}"
+                  >
+                    <span class="legend-dot" :style="{ background: status.color }"></span>{{ t(`status.${status.key}`) }}
+                  </div>
                 </div>
               </div>
 
@@ -124,13 +118,13 @@
                 </div>
                 <div class="health-metric">
                   <div class="health-metric-label">{{ t('dashboard.orderHealth.onTimeRate') }}</div>
-                  <div class="health-metric-value" :class="{ 'metric-good': orderHealthMetrics.onTimeRate >= 90, 'metric-warning': orderHealthMetrics.onTimeRate < 90 && orderHealthMetrics.onTimeRate >= 75, 'metric-bad': orderHealthMetrics.onTimeRate < 75 }">
-                    {{ orderHealthMetrics.onTimeRate.toFixed(1) }}%
+                  <div class="health-metric-value" :class="onTimeClass">
+                    {{ formatPercent(orderHealthMetrics.onTimeRate) }}
                   </div>
                 </div>
                 <div class="health-metric">
                   <div class="health-metric-label">{{ t('dashboard.orderHealth.avgFulfillmentDays') }}</div>
-                  <div class="health-metric-value">{{ orderHealthMetrics.avgFulfillmentDays.toFixed(1) }}</div>
+                  <div class="health-metric-value">{{ formatDays(orderHealthMetrics.avgFulfillmentDays) }}</div>
                 </div>
               </div>
             </div>
@@ -144,11 +138,20 @@
           </div>
           <div class="chart-content">
             <div class="horizontal-bar-chart" v-if="categoryData.length > 0">
-              <div v-for="cat in categoryData" :key="cat.name" class="h-bar-item">
+              <!-- The whole row is the hit target, as a small category draws a very short bar -->
+              <div
+                v-for="cat in categoryData"
+                :key="cat.name"
+                class="h-bar-item"
+                tabindex="0"
+                role="img"
+                :aria-label="describeTooltip(categoryContent(cat))"
+                v-on="tooltipEvents(() => categoryContent(cat))"
+              >
                 <div class="h-bar-label">{{ translateCategory(cat.name) }}</div>
                 <div class="h-bar-container">
                   <div class="h-bar" :style="{ width: (cat.value / maxCategoryValue * 100) + '%', background: cat.color }">
-                    <span class="h-bar-value">{{ selectedCurrency === 'JPY' ? formatCurrency(cat.value, selectedCurrency) : `$${(cat.value / 1000).toFixed(1)}K` }}</span>
+                    <span class="h-bar-value">{{ formatCompactCurrency(cat.value, selectedCurrency) }}</span>
                   </div>
                 </div>
               </div>
@@ -161,6 +164,7 @@
         <div class="card chart-card full-width">
           <div class="card-header">
             <h3 class="card-title">{{ t('dashboard.inventoryShortages.title') }} ({{ backlogItems.length }})</h3>
+            <span v-if="selectedPeriod !== 'all' || selectedStatus !== 'all'" class="header-meta">{{ t('dashboard.inventoryShortages.filterNote') }}</span>
           </div>
           <div v-if="backlogItems.length === 0" class="no-backlog">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="success-icon">
@@ -168,6 +172,27 @@
             </svg>
             <p class="no-backlog-text">{{ t('dashboard.inventoryShortages.noShortages') }}</p>
           </div>
+          <RecordCards
+            v-else-if="isPhone"
+            :records="shortageCards"
+            :label="t('dashboard.inventoryShortages.title')"
+            openable
+            @open="showBacklogDetail"
+          >
+            <template #actions="{ record }">
+              <button
+                v-if="!record.source.has_purchase_order"
+                type="button"
+                class="btn btn-primary"
+                @click="openPOModal(record.source)"
+              >
+                {{ t('purchaseOrder.create') }}
+              </button>
+              <button v-else type="button" class="btn btn-secondary" @click="viewPO(record.source)">
+                {{ t('purchaseOrder.view') }}
+              </button>
+            </template>
+          </RecordCards>
           <div v-else class="table-container">
             <table>
               <thead>
@@ -175,12 +200,12 @@
                   <th>{{ t('dashboard.inventoryShortages.orderId') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.sku') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.itemName') }}</th>
-                  <th>{{ t('dashboard.inventoryShortages.quantityNeeded') }}</th>
-                  <th>{{ t('dashboard.inventoryShortages.quantityAvailable') }}</th>
+                  <th class="num">{{ t('dashboard.inventoryShortages.quantityNeeded') }}</th>
+                  <th class="num">{{ t('dashboard.inventoryShortages.quantityAvailable') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.shortage') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.daysDelayed') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.priority') }}</th>
-                  <th>Actions</th>
+                  <th>{{ t('dashboard.inventoryShortages.actions') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,15 +216,15 @@
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;"><strong>{{ item.order_id }}</strong></td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;"><strong>{{ item.item_sku }}</strong></td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;">{{ translateProductName(item.item_name) }}</td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer;">{{ item.quantity_needed }}</td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer;">{{ item.quantity_available }}</td>
+                  <td class="num" @click="showBacklogDetail(item)" style="cursor: pointer;">{{ item.quantity_needed }}</td>
+                  <td class="num" @click="showBacklogDetail(item)" style="cursor: pointer;">{{ item.quantity_available }}</td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;">
                     <span class="badge danger">
                       {{ Math.abs(item.quantity_needed - item.quantity_available) }} {{ t('dashboard.inventoryShortages.unitsShort') }}
                     </span>
                   </td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;">
-                    <span :style="{ color: item.days_delayed > 7 ? '#ef4444' : '#f59e0b', fontWeight: 600 }">
+                    <span :style="{ color: item.days_delayed > 7 ? 'var(--color-danger)' : 'var(--color-warning)', fontWeight: 600 }">
                       {{ item.days_delayed }} {{ t('dashboard.inventoryShortages.days') }}
                     </span>
                   </td>
@@ -210,18 +235,18 @@
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
+                      v-if="!item.has_purchase_order"
                       @click.stop="openPOModal(item)"
-                      class="po-button create"
+                      class="btn btn-primary btn-sm po-button create"
                     >
-                      Create PO
+                      {{ t('purchaseOrder.create') }}
                     </button>
                     <button
                       v-else
                       @click.stop="viewPO(item)"
-                      class="po-button view"
+                      class="btn btn-secondary btn-sm po-button view"
                     >
-                      View PO
+                      {{ t('purchaseOrder.view') }}
                     </button>
                   </td>
                 </tr>
@@ -235,15 +260,22 @@
           <div class="card-header">
             <h3 class="card-title">{{ t('dashboard.topProducts.title') }}</h3>
           </div>
-          <div class="table-container">
+          <RecordCards
+            v-if="isPhone"
+            :records="productCards"
+            :label="t('dashboard.topProducts.title')"
+            openable
+            @open="showProductDetail"
+          />
+          <div v-else class="table-container">
             <table>
               <thead>
                 <tr>
                   <th>{{ t('dashboard.topProducts.product') }}</th>
                   <th>{{ t('dashboard.topProducts.sku') }}</th>
                   <th>{{ t('dashboard.topProducts.category') }}</th>
-                  <th>{{ t('dashboard.topProducts.unitsOrdered') }}</th>
-                  <th>{{ t('dashboard.topProducts.revenue') }}</th>
+                  <th class="num">{{ t('dashboard.topProducts.unitsOrdered') }}</th>
+                  <th class="num">{{ t('dashboard.topProducts.revenue') }}</th>
                   <th>{{ t('dashboard.topProducts.firstOrder') }}</th>
                   <th>{{ t('dashboard.topProducts.stockStatus') }}</th>
                 </tr>
@@ -258,8 +290,8 @@
                   <td><strong>{{ translateProductName(item.name) }}</strong></td>
                   <td>{{ item.sku }}</td>
                   <td>{{ translateCategory(item.category) }}</td>
-                  <td>{{ item.unitsOrdered }}</td>
-                  <td><strong>{{ formatCurrency(item.revenue, selectedCurrency) }}</strong></td>
+                  <td class="num">{{ item.unitsOrdered }}</td>
+                  <td class="num"><strong>{{ formatCurrency(item.revenue, selectedCurrency) }}</strong></td>
                   <td>{{ formatDate(item.firstOrderDate) }}</td>
                   <td>
                     <span :class="['badge', getStockBadge(item.stockLevel)]">
@@ -273,6 +305,8 @@
         </div>
       </div>
     </div>
+
+    <ChartTooltip :tooltip="tooltip" />
 
     <ProductDetailModal
       :is-open="showProductModal"
@@ -292,6 +326,7 @@
       :mode="poModalMode"
       @close="showPOModal = false"
       @po-created="handlePOCreated"
+      @po-exists="markHasPO"
     />
   </div>
 </template>
@@ -301,23 +336,48 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
-import { formatCurrency } from '../utils/currency'
+import { formatCurrency, formatCompactCurrency } from '../utils/currency'
+import { formatLocalDate } from '../utils/date'
+import { useRequestGuard } from '../composables/useRequestGuard'
+import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
+import RecordCards from '../components/RecordCards.vue'
+import { useIsPhone } from '../composables/useIsPhone'
+import ChartTooltip from '../components/ChartTooltip.vue'
+import { useChartTooltip, describeTooltip } from '../composables/useChartTooltip'
+
+// Radius 65 donut
+const CIRCUMFERENCE = 2 * Math.PI * 65
+// Static business target, not derived from data
+const FILL_RATE_TARGET = 95
+// Donut and legend order
+const STATUS_SERIES = [
+  { key: 'delivered', color: '#10b981' },
+  { key: 'shipped', color: '#3b82f6' },
+  { key: 'processing', color: '#f59e0b' },
+  { key: 'backordered', color: '#ef4444' }
+]
 
 export default {
   name: 'Dashboard',
   components: {
     ProductDetailModal,
     BacklogDetailModal,
+    PurchaseOrderModal,
+    RecordCards,
+    ChartTooltip
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
+    const { tooltip, tooltipEvents, hideTooltip } = useChartTooltip()
     const loading = ref(true)
     const error = ref(null)
     const summary = ref({})
     const allOrders = ref([])
     const inventoryItems = ref([])
+    // Unfiltered, used only to look up product details by SKU
+    const allInventory = ref([])
 
     // Modal state
     const showProductModal = ref(false)
@@ -337,9 +397,6 @@ export default {
       getCurrentFilters
     } = useFilters()
 
-    const ordersData = ref({ fulfilled: 187, goal: 200 })
-    const fillRate = ref(96.8)
-
     const revenueGoal = computed(() => {
       // $800K per month, so if looking at all months (12 months), goal is 12 * 800K = 9.6M
       const monthlyGoal = 800000
@@ -349,11 +406,14 @@ export default {
       return monthlyGoal // $800,000 for a single month
     })
 
-    const revenueGoalDisplay = computed(() => {
-      if (revenueGoal.value >= 1000000) {
-        return `$${(revenueGoal.value / 1000000).toFixed(1)}M`
-      }
-      return `$${(revenueGoal.value / 1000).toFixed(0)}K`
+    // The revenue target is company-wide, so don't compare a subset against it
+    const isRevenueSubset = computed(() =>
+      selectedLocation.value !== 'all' || selectedCategory.value !== 'all' || selectedStatus.value !== 'all'
+    )
+
+    const revenueVariance = computed(() => {
+      const variance = ((summary.value.total_orders_value || 0) / revenueGoal.value - 1) * 100
+      return `${variance > 0 ? '+' : ''}${variance.toFixed(1)}%`
     })
 
     const statusData = computed(() => {
@@ -370,38 +430,53 @@ export default {
       const totalValue = allOrders.value.reduce((sum, order) => sum + (order.total_value || 0), 0)
       const avgOrderValue = totalOrders > 0 ? totalValue / totalOrders : 0
 
-      // Calculate on-time delivery rate (delivered orders that arrived on or before expected date)
-      const deliveredOrders = allOrders.value.filter(o => o.status.toLowerCase() === 'delivered')
-      const onTimeDeliveries = deliveredOrders.filter(o => {
-        if (o.actual_delivery && o.expected_delivery) {
-          return new Date(o.actual_delivery) <= new Date(o.expected_delivery)
-        }
-        return false
-      }).length
-      const onTimeRate = deliveredOrders.length > 0 ? (onTimeDeliveries / deliveredOrders.length) * 100 : 0
+      // Only delivered orders with the needed dates count; null means no data
+      const delivered = allOrders.value.filter(o => o.status.toLowerCase() === 'delivered')
 
-      // Calculate average fulfillment speed (days from order to delivery for delivered orders)
-      let totalDays = 0
-      let countWithDates = 0
-      deliveredOrders.forEach(o => {
-        if (o.order_date && o.actual_delivery) {
-          const orderDate = new Date(o.order_date)
-          const deliveryDate = new Date(o.actual_delivery)
-          const days = Math.round((deliveryDate - orderDate) / (1000 * 60 * 60 * 24))
-          totalDays += days
-          countWithDates++
-        }
-      })
-      const avgFulfillmentDays = countWithDates > 0 ? totalDays / countWithDates : 0
+      // On time = delivered on or before the expected day
+      const withBothDates = delivered.filter(o => o.actual_delivery && o.expected_delivery)
+      const onTime = withBothDates.filter(o => o.actual_delivery.slice(0, 10) <= o.expected_delivery.slice(0, 10)).length
+      const onTimeRate = withBothDates.length > 0 ? (onTime / withBothDates.length) * 100 : null
+
+      // Days from order to delivery
+      const durations = delivered
+        .map(o => (new Date(o.actual_delivery) - new Date(o.order_date)) / (1000 * 60 * 60 * 24))
+        .filter(Number.isFinite)
+      const avgFulfillmentDays = durations.length > 0
+        ? durations.reduce((sum, days) => sum + Math.round(days), 0) / durations.length
+        : null
 
       return {
         totalOrders,
         totalValue,
         avgOrderValue,
         onTimeRate,
-        avgFulfillmentDays
+        avgFulfillmentDays,
+        datedDeliveries: durations.length
       }
     })
+
+    // Fulfilled = delivered orders; fill rate = share of orders not backordered
+    const kpis = computed(() => {
+      const total = allOrders.value.length
+      const { delivered, backordered } = statusData.value
+      return {
+        total,
+        delivered,
+        deliveredRate: total > 0 ? (delivered / total) * 100 : null,
+        fillRate: total > 0 ? ((total - backordered) / total) * 100 : null
+      }
+    })
+
+    const onTimeClass = computed(() => {
+      const rate = orderHealthMetrics.value.onTimeRate
+      if (rate === null) return ''
+      if (rate >= 90) return 'metric-good'
+      return rate >= 75 ? 'metric-warning' : 'metric-bad'
+    })
+
+    const formatPercent = (value) => value === null ? '-' : `${value.toFixed(1)}%`
+    const formatDays = (value) => value === null ? '-' : value.toFixed(1)
 
     const categoryData = computed(() => {
       // Group inventory by category and calculate values
@@ -496,15 +571,8 @@ export default {
           order.items.forEach(item => {
             const sku = item.sku
 
-            // Find matching inventory item to get full product details
-            // Note: inventoryItems is also filtered by API based on: warehouse, category
-            const invItem = inventoryItems.value.find(i => i.sku === sku)
-
-            // Skip products that don't match current inventory filters
-            // (e.g., if filtering by warehouse A, don't show products from warehouse B)
-            if (!invItem && (selectedLocation.value !== 'all' || selectedCategory.value !== 'all')) {
-              return // Skip this product as it doesn't match inventory filters
-            }
+            // Orders are already filtered by the API; inventory is only a lookup
+            const invItem = allInventory.value.find(i => i.sku === sku)
 
             if (!productMap[sku]) {
               productMap[sku] = {
@@ -512,6 +580,8 @@ export default {
                 sku: sku,
                 category: invItem?.category || 'Unknown',
                 warehouse: invItem?.warehouse || 'Unknown',
+                quantityOnHand: invItem?.quantity_on_hand,
+                reorderPoint: invItem?.reorder_point,
                 unitsOrdered: 0,
                 revenue: 0,
                 stockLevel: invItem ? (invItem.quantity_on_hand > invItem.reorder_point ? 'In Stock' : 'Low Stock') : 'Unknown',
@@ -529,60 +599,48 @@ export default {
         }
       })
 
-      // Convert to array, sort by first order date (earliest first = January at top), then by revenue, and take top 12
       return Object.values(productMap)
-        .sort((a, b) => {
-          // Sort by first order date (earliest first)
-          // This ensures products first ordered in January appear before those first ordered in December
-          const dateA = new Date(a.firstOrderDate || '9999-12-31')
-          const dateB = new Date(b.firstOrderDate || '9999-12-31')
-          if (dateA.getTime() !== dateB.getTime()) {
-            return dateA.getTime() - dateB.getTime() // Earlier dates come first
-          }
-          // If dates are equal, sort by revenue (highest first)
-          return b.revenue - a.revenue
-        })
+        .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 12)
     })
 
     const allBacklogItems = ref([])
 
-    // Filter backlog based on inventory filters
-    const backlogItems = computed(() => {
-      if (selectedLocation.value === 'all' && selectedCategory.value === 'all') {
-        return allBacklogItems.value
-      }
+    // Backlog items carry the warehouse and category of their order
+    const backlogItems = computed(() => allBacklogItems.value.filter(item =>
+      (selectedLocation.value === 'all' || item.warehouse === selectedLocation.value) &&
+      (selectedCategory.value === 'all' || item.category?.toLowerCase() === selectedCategory.value)
+    ))
 
-      // Get SKUs of items that match the filters
-      const validSkus = new Set(inventoryItems.value.map(item => item.sku))
-      return allBacklogItems.value.filter(b => validSkus.has(b.item_sku))
-    })
+    const nextRequest = useRequestGuard()
 
     const loadData = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
+        hideTooltip()
         const filters = getCurrentFilters()
 
-        const [summaryData, ordersData, inventoryData, backlogData] = await Promise.all([
+        const [summaryData, ordersData, inventoryData, lookupData, backlogData] = await Promise.all([
           api.getDashboardSummary(filters),
           api.getOrders(filters),
           api.getInventory(filters),
+          api.getInventory(),
           api.getBacklog()
         ])
+        if (!isCurrent()) return
 
         summary.value = summaryData
         allOrders.value = ordersData
         inventoryItems.value = inventoryData
+        allInventory.value = lookupData
         allBacklogItems.value = backlogData
       } catch (err) {
-        error.value = 'Failed to load dashboard data: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load dashboard data: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
-    }
-
-    const calculatePercentage = (value, goal) => {
-      return ((value / goal) * 100).toFixed(2)
     }
 
     // Compute total orders once for efficiency
@@ -592,8 +650,50 @@ export default {
     })
 
     const getCircleSegment = (value) => {
-      return totalOrders.value > 0 ? (value / totalOrders.value) * 440 : 0
+      return totalOrders.value > 0 ? (value / totalOrders.value) * CIRCUMFERENCE : 0
     }
+
+    // Arcs to draw: statuses with no orders get none, each starts where the previous ends
+    const donutSegments = computed(() => {
+      let offset = 0
+      return STATUS_SERIES.filter(status => statusData.value[status.key] > 0).map(status => {
+        const length = getCircleSegment(statusData.value[status.key])
+        const segment = { ...status, length, offset }
+        offset += length
+        return segment
+      })
+    })
+
+    // Every arc's bounding box is the whole ring, so anchor at the middle of the arc instead.
+    // Coordinates are in the 200x200 viewBox; angle 0 is at 12 o'clock after the rotation.
+    const arcAnchor = ({ offset, length }) => (element) => {
+      const rect = element.ownerSVGElement.getBoundingClientRect()
+      const angle = (offset + length / 2) / CIRCUMFERENCE * 2 * Math.PI - Math.PI / 2
+      return {
+        x: rect.left + (100 + 65 * Math.cos(angle)) / 200 * rect.width,
+        y: rect.top + (100 + 65 * Math.sin(angle)) / 200 * rect.height
+      }
+    }
+
+    const shareOf = (value, total) => formatPercent(total > 0 ? (value / total) * 100 : null)
+
+    const statusContent = ({ key }) => ({
+      title: t(`status.${key}`),
+      rows: [
+        { label: t('chartTooltip.orders'), value: statusData.value[key] },
+        { label: t('chartTooltip.shareOfTotal'), value: shareOf(statusData.value[key], totalOrders.value) }
+      ]
+    })
+
+    const totalCategoryValue = computed(() => categoryData.value.reduce((sum, c) => sum + c.value, 0))
+
+    const categoryContent = (cat) => ({
+      title: translateCategory(cat.name),
+      rows: [
+        { label: t('chartTooltip.value'), value: formatCurrency(cat.value, currentCurrency.value) },
+        { label: t('chartTooltip.shareOfTotal'), value: shareOf(cat.value, totalCategoryValue.value) }
+      ]
+    })
 
     const getStockBadge = (level) => {
       if (level === 'In Stock') return 'success'
@@ -633,11 +733,9 @@ export default {
     }
 
     const formatDate = (dateString) => {
-      if (!dateString) return '-'
       const { currentLocale } = useI18n()
       const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
-      const date = new Date(dateString)
-      return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+      return formatLocalDate(dateString, locale, { month: 'short', day: 'numeric', year: 'numeric' })
     }
 
     const showProductDetail = (product) => {
@@ -662,15 +760,62 @@ export default {
       showPOModal.value = true
     }
 
-    const handlePOCreated = (poData) => {
-      // Update the backlog item with the new PO ID
-      const item = allBacklogItems.value.find(b => b.id === poData.backlog_item_id)
-      if (item) {
-        item.purchase_order_id = poData.id
-        item.purchase_order = poData
-      }
-      showPOModal.value = false
+    const markHasPO = (backlogItemId) => {
+      const item = allBacklogItems.value.find(b => b.id === backlogItemId)
+      if (item) item.has_purchase_order = true
     }
+
+    const handlePOCreated = (poData) => {
+      markHasPO(poData.backlog_item_id)
+      // The user may have moved on to another item while this was saving
+      if (selectedBacklogForPO.value?.id === poData.backlog_item_id) showPOModal.value = false
+    }
+
+    const isPhone = useIsPhone()
+
+    const shortageCards = computed(() => {
+      const label = (key) => t(`dashboard.inventoryShortages.${key}`)
+      const field = (key, value, color) => ({ key, label: label(key), value, color })
+      return backlogItems.value.map(item => ({
+        key: item.id,
+        source: item,
+        title: { label: label('itemName'), value: translateProductName(item.item_name) },
+        badges: [{ label: label('priority'), text: translatePriority(item.priority), class: item.priority }],
+        fields: [
+          field('orderId', item.order_id),
+          field('shortage', `${Math.abs(item.quantity_needed - item.quantity_available)} ${label('unitsShort')}`, 'var(--color-danger-text)'),
+          field('daysDelayed', `${item.days_delayed} ${label('days')}`, item.days_delayed > 7 ? 'var(--color-danger)' : 'var(--color-warning)')
+        ],
+        more: [
+          field('sku', item.item_sku),
+          field('quantityNeeded', item.quantity_needed),
+          field('quantityAvailable', item.quantity_available)
+        ]
+      }))
+    })
+
+    const productCards = computed(() => {
+      const field = (key, value) => ({ key, label: t(`dashboard.topProducts.${key}`), value })
+      return topProducts.value.map(item => ({
+        key: item.sku,
+        source: item,
+        title: { label: t('dashboard.topProducts.product'), value: translateProductName(item.name) },
+        badges: [{
+          label: t('dashboard.topProducts.stockStatus'),
+          text: translateStockLevel(item.stockLevel),
+          class: getStockBadge(item.stockLevel)
+        }],
+        fields: [
+          field('revenue', formatCurrency(item.revenue, currentCurrency.value)),
+          field('unitsOrdered', item.unitsOrdered),
+          field('sku', item.sku)
+        ],
+        more: [
+          field('category', translateCategory(item.category)),
+          field('firstOrder', formatDate(item.firstOrderDate))
+        ]
+      }))
+    })
 
     // Watch for filter changes and reload data
     watch([selectedPeriod, selectedLocation, selectedCategory, selectedStatus], () => {
@@ -681,11 +826,22 @@ export default {
 
     return {
       t,
+      isPhone,
+      shortageCards,
+      productCards,
       loading,
       error,
       summary,
-      ordersData,
-      fillRate,
+      kpis,
+      isRevenueSubset,
+      revenueVariance,
+      onTimeClass,
+      formatPercent,
+      formatDays,
+      CIRCUMFERENCE,
+      FILL_RATE_TARGET,
+      formatCompactCurrency,
+      selectedStatus,
       statusData,
       orderHealthMetrics,
       categoryData,
@@ -694,15 +850,20 @@ export default {
       maxOrderCount,
       topProducts,
       backlogItems,
-      calculatePercentage,
-      getCircleSegment,
+      STATUS_SERIES,
+      donutSegments,
+      arcAnchor,
+      statusContent,
+      categoryContent,
+      tooltip,
+      tooltipEvents,
+      describeTooltip,
       getStockBadge,
       translateCategory,
       translateStockLevel,
       translatePriority,
       formatDate,
       revenueGoal,
-      revenueGoalDisplay,
       showProductModal,
       selectedProduct,
       showProductDetail,
@@ -720,23 +881,17 @@ export default {
       poModalMode,
       openPOModal,
       viewPO,
-      handlePOCreated
+      handlePOCreated,
+      markHasPO
     }
   }
 }
 </script>
 
 <style scoped>
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
 .header-meta {
   font-size: 0.813rem;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .kpi-section {
@@ -744,111 +899,97 @@ export default {
 }
 
 .section-title {
-  font-size: 1rem;
+  font-size: var(--text-md);
   font-weight: 600;
-  color: #475569;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 1rem;
+  color: var(--color-text);
+  margin-bottom: var(--space-3);
 }
 
+/* Four across, then two by two, matching .stats-grid */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 860px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 1rem;
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
 }
 
 .kpi-header {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-2);
 }
 
 .kpi-label {
-  font-size: 0.813rem;
-  font-weight: 600;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-muted);
 }
 
 .kpi-value {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
+  font-size: clamp(1.125rem, 11cqi, 1.75rem);
   font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.025em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--space-2);
 }
 
 .kpi-goal {
   font-size: 0.813rem;
-  color: #64748b;
+  color: var(--color-muted);
   margin-bottom: 0.75rem;
 }
 
 .kpi-progress-bar {
   width: 100%;
   height: 6px;
-  background: #f1f5f9;
+  background: var(--color-subtle);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .kpi-progress {
   height: 100%;
-  background: #3b82f6;
+  background: var(--color-accent);
   border-radius: 3px;
   transition: width 0.6s ease;
 }
 
-.kpi-progress.success {
-  background: #10b981;
-}
-
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+/* The grid gap provides the spacing between cards */
+.charts-grid > .card {
+  margin-bottom: 0;
+}
+
+/* The donut and its metrics need about half of a wide screen; stack the cards before they collide */
+@media (max-width: 1200px) {
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .chart-card.full-width {
   grid-column: 1 / -1;
-}
-
-.chart-content {
-  padding: 1rem;
-}
-
-.donut-chart {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3rem;
-}
-
-.donut-svg {
-  width: 200px;
-  height: 200px;
-}
-
-.donut-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  font-size: 0.875rem;
-  color: #475569;
 }
 
 .legend-dot {
@@ -857,14 +998,25 @@ export default {
   border-radius: 2px;
 }
 
-/* Order Health Dashboard Styles */
 .order-health-container {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
   align-items: center;
-  padding: 1rem;
   min-height: 240px;
+}
+
+/* Phones: donut and metrics side by side would push amounts past the screen */
+@media (max-width: 639px) {
+  .order-health-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .donut-svg-compact {
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+  }
 }
 
 .order-health-chart {
@@ -872,8 +1024,7 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  padding: 0 1rem;
+  gap: var(--space-4);
 }
 
 .donut-svg-compact {
@@ -881,17 +1032,41 @@ export default {
   height: 200px;
 }
 
+.donut-segment,
+.legend-item-compact,
+.h-bar-item {
+  cursor: pointer;
+  /* The tooltip is the tap feedback; the default flash would also tint it */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* An outline would box the whole ring, so the focused or hovered arc thickens instead */
+.donut-segment:focus {
+  outline: none;
+}
+
+.donut-segment:hover,
+.donut-segment:focus-visible {
+  stroke-width: 33px;
+}
+
+.h-bar-item:hover .h-bar-container {
+  background: var(--color-subtle);
+}
+
+.h-bar-item:hover .h-bar {
+  opacity: 0.85;
+}
+
 .donut-center-label {
-  font-size: 12px;
-  fill: #64748b;
+  font-size: 13px;
+  fill: var(--color-muted);
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .donut-center-value {
   font-size: 36px;
-  fill: #0f172a;
+  fill: var(--color-text);
   font-weight: 700;
 }
 
@@ -906,7 +1081,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.875rem;
-  color: #475569;
+  color: var(--color-text-secondary);
   font-weight: 500;
 }
 
@@ -927,37 +1102,35 @@ export default {
 }
 
 .health-metric-label {
-  font-size: 0.688rem;
-  color: #64748b;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-weight: 500;
 }
 
 .health-metric-value {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-good {
-  color: #10b981;
+  color: var(--color-success);
 }
 
 .metric-warning {
-  color: #f59e0b;
+  color: var(--color-warning);
 }
 
 .metric-bad {
-  color: #ef4444;
+  color: var(--color-danger);
 }
 
 .horizontal-bar-chart {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: 0 1rem;
+  gap: var(--space-5);
 }
 
 .h-bar-item {
@@ -971,14 +1144,14 @@ export default {
   min-width: 120px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-text-secondary);
   flex-shrink: 0;
 }
 
 .h-bar-container {
   flex: 1;
   height: 32px;
-  background: #f8fafc;
+  background: var(--color-bg);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -998,86 +1171,10 @@ export default {
   color: white;
 }
 
-.line-chart {
-  display: flex;
-  gap: 1.5rem;
-  height: 280px;
-}
-
-.line-y-axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-right: 1rem;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  border-right: 1px solid #e2e8f0;
-}
-
-.line-chart-area {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  gap: 0.5rem;
-}
-
-.line-bar-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 1;
-  max-width: 80px;
-  gap: 0.5rem;
-}
-
-.line-bar-wrapper {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.line-bar {
-  width: 100%;
-  max-width: 60px;
-  min-height: 8px;
-  background: #3b82f6;
-  border-radius: 6px 6px 0 0;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
-}
-
-.line-bar.empty-bar {
-  background: #e2e8f0;
-  box-shadow: none;
-  min-height: 4px;
-}
-
-.line-bar:hover {
-  background: #2563eb;
-  transform: scaleY(1.05);
-}
-
-.line-bar.empty-bar:hover {
-  background: #cbd5e1;
-  transform: none;
-}
-
-.line-bar-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
-  white-space: nowrap;
-}
-
 .no-data {
   padding: 2rem;
   text-align: center;
-  color: #94a3b8;
+  color: var(--color-faint);
   font-size: 0.875rem;
 }
 
@@ -1091,181 +1188,15 @@ export default {
 }
 
 .success-icon {
-  width: 48px;
-  height: 48px;
-  color: #10b981;
+  width: 40px;
+  height: 40px;
+  color: var(--color-success-fill);
 }
 
 .no-backlog-text {
-  font-size: 1.125rem;
-  color: #10b981;
+  font-size: var(--text-md);
+  color: var(--color-success);
   font-weight: 600;
   margin: 0;
-}
-
-.clickable-row {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.clickable-row:hover {
-  background: #eff6ff !important;
-}
-
-/* Tasks Card Styles */
-.tasks-card {
-  margin-bottom: 2rem;
-}
-
-.tasks-content {
-  padding: 1.5rem;
-}
-
-.task-input-container {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.task-input {
-  flex: 1;
-  padding: 0.75rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: border-color 0.2s ease;
-}
-
-.task-input:focus {
-  outline: none;
-  border-color: #667eea;
-}
-
-.task-add-btn {
-  padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.task-add-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-
-.task-add-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.no-tasks {
-  text-align: center;
-  padding: 2rem;
-  color: #64748b;
-  font-style: italic;
-}
-
-.tasks-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.task-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background: #f8fafc;
-  border-radius: 8px;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.task-item:hover {
-  border-color: #e2e8f0;
-  background: white;
-}
-
-.task-item.completed {
-  opacity: 0.6;
-}
-
-.task-item.completed .task-text {
-  text-decoration: line-through;
-  color: #94a3b8;
-}
-
-.task-checkbox {
-  width: 20px;
-  height: 20px;
-  cursor: pointer;
-  accent-color: #667eea;
-}
-
-.task-text {
-  flex: 1;
-  cursor: pointer;
-  user-select: none;
-  color: #0f172a;
-  font-size: 0.95rem;
-}
-
-.task-delete-btn {
-  width: 28px;
-  height: 28px;
-  background: #ef4444;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.task-delete-btn:hover {
-  background: #dc2626;
-  transform: scale(1.1);
-}
-
-.po-button {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.813rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.po-button.create {
-  background: #3b82f6;
-  color: white;
-}
-
-.po-button.create:hover {
-  background: #2563eb;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
-}
-
-.po-button.view {
-  background: #64748b;
-  color: white;
-}
-
-.po-button.view:hover {
-  background: #475569;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(100, 116, 139, 0.3);
 }
 </style>

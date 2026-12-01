@@ -54,23 +54,25 @@
                 </div>
 
                 <div class="form-group-btn">
-                  <button @click="handleAddTask" class="task-add-btn" :disabled="!newTask.title.trim() || !newTask.dueDate">
+                  <button @click="handleAddTask" class="task-add-btn" :disabled="saving || !newTask.title.trim() || !newTask.dueDate">
                     {{ t('tasks.addTask') }}
                   </button>
                 </div>
               </div>
             </div>
 
+            <div v-if="actionError" class="task-error" role="alert">{{ actionError }}</div>
+
             <div class="tasks-divider"></div>
 
             <!-- Tasks List -->
-            <div v-if="sortedTasks.length === 0" class="no-tasks">
+            <div v-if="tasks.length === 0" class="no-tasks">
               {{ t('tasks.noTasks') }}
             </div>
 
             <div v-else class="tasks-list">
               <div
-                v-for="task in sortedTasks"
+                v-for="task in tasks"
                 :key="task.id"
                 class="task-item"
                 :class="[`priority-${task.priority}`, { completed: task.status === 'completed' }]"
@@ -80,12 +82,12 @@
                     <input
                       type="checkbox"
                       :checked="task.status === 'completed'"
-                      @change="$emit('toggle-task', task.id)"
+                      @change="handleToggle(task.id, $event)"
                       class="task-checkbox"
                     />
-                    <span class="task-title" @click="$emit('toggle-task', task.id)">{{ task.title }}</span>
+                    <span class="task-title" @click="handleToggle(task.id)">{{ task.title }}</span>
                   </div>
-                  <button @click="$emit('delete-task', task.id)" class="task-delete-btn" title="Delete task">
+                  <button @click="handleDelete(task.id)" class="task-delete-btn" :title="t('tasks.deleteTask')">
                     ×
                   </button>
                 </div>
@@ -119,8 +121,10 @@
 </template>
 
 <script>
-import { ref, computed } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from '../composables/useI18n'
+import { useTasks } from '../composables/useTasks'
+import { parseLocalDate } from '../utils/date'
 
 export default {
   name: 'TasksModal',
@@ -128,54 +132,75 @@ export default {
     isOpen: {
       type: Boolean,
       required: true
-    },
-    tasks: {
-      type: Array,
-      default: () => []
     }
   },
-  emits: ['close', 'add-task', 'delete-task', 'toggle-task'],
+  emits: ['close'],
   setup(props, { emit }) {
     const { t, currentLocale } = useI18n()
-    const newTask = ref({
-      title: '',
-      priority: 'medium',
-      dueDate: ''
-    })
+    const { tasks, addTask, deleteTask, toggleTask } = useTasks()
+    const emptyTask = () => ({ title: '', priority: 'medium', dueDate: '' })
+    const newTask = ref(emptyTask())
+    const saving = ref(false)
+    const actionError = ref(null)
 
-    const sortedTasks = computed(() => {
-      // Don't sort - just return tasks in their current order (newest first)
-      return [...props.tasks]
+    watch(() => props.isOpen, () => {
+      actionError.value = null
     })
 
     const close = () => {
       emit('close')
     }
 
-    const handleAddTask = () => {
-      if (newTask.value.title.trim() && newTask.value.dueDate) {
-        emit('add-task', {
-          title: newTask.value.title.trim(),
-          priority: newTask.value.priority,
-          dueDate: newTask.value.dueDate
-        })
-        newTask.value = {
-          title: '',
-          priority: 'medium',
-          dueDate: ''
-        }
+    // Returns true on success; otherwise shows the translated error
+    const run = async (action, errorKey) => {
+      actionError.value = null
+      try {
+        await action()
+        return true
+      } catch (err) {
+        console.error(err)
+        actionError.value = t(errorKey)
+        return false
       }
     }
 
-    const formatDueDate = (dateString) => {
-      const date = new Date(dateString)
+    const handleAddTask = async () => {
+      const title = newTask.value.title.trim()
+      if (saving.value || !title || !newTask.value.dueDate) return
+      saving.value = true
+      const saved = await run(() => addTask({
+        title,
+        priority: newTask.value.priority,
+        dueDate: newTask.value.dueDate
+      }), 'tasks.saveFailed')
+      // Keep what the user typed if the save failed
+      if (saved) newTask.value = emptyTask()
+      saving.value = false
+    }
+
+    const handleToggle = async (taskId, event) => {
+      const ok = await run(() => toggleTask(taskId), 'tasks.updateFailed')
+      // Put the checkbox back if the server rejected the change
+      if (!ok && event) event.target.checked = !event.target.checked
+    }
+
+    const handleDelete = (taskId) => run(() => deleteTask(taskId), 'tasks.deleteFailed')
+
+    const daysUntil = (dateString) => {
+      const due = parseLocalDate(dateString)
+      if (!due) return null
       const today = new Date()
       today.setHours(0, 0, 0, 0)
-      const dueDate = new Date(date)
-      dueDate.setHours(0, 0, 0, 0)
+      due.setHours(0, 0, 0, 0)
+      // round, not ceil: a daylight saving change makes a day 23 or 25 hours
+      return Math.round((due - today) / (1000 * 60 * 60 * 24))
+    }
 
-      const diffTime = dueDate - today
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    const formatDueDate = (dateString) => {
+      const diffDays = daysUntil(dateString)
+      if (diffDays === null) return '-'
+      const date = parseLocalDate(dateString)
+      const today = new Date()
 
       const isJapanese = currentLocale.value === 'ja'
 
@@ -196,13 +221,8 @@ export default {
     const getStatusClass = (dueDate, status) => {
       if (status === 'completed') return 'completed'
 
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const due = new Date(dueDate)
-      due.setHours(0, 0, 0, 0)
-
-      const diffTime = due - today
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+      const diffDays = daysUntil(dueDate)
+      if (diffDays === null) return 'upcoming'
 
       if (diffDays < 0) return 'overdue'
       if (diffDays <= 1) return 'urgent'
@@ -232,9 +252,13 @@ export default {
     return {
       t,
       newTask,
-      sortedTasks,
+      tasks,
+      saving,
+      actionError,
       close,
       handleAddTask,
+      handleToggle,
+      handleDelete,
       formatDueDate,
       getStatusClass,
       getStatusText,
@@ -245,102 +269,16 @@ export default {
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-container {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  width: 90%;
-  max-width: 700px;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-
 .tasks-modal-container {
   max-width: 900px;
 }
 
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem 2rem;
-  border-bottom: 2px solid #e2e8f0;
-}
-
-.modal-title {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #0f172a;
-  margin: 0;
-}
-
-.close-button {
-  background: none;
-  border: none;
-  color: #64748b;
-  cursor: pointer;
-  padding: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-}
-
-.close-button:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.modal-body {
-  padding: 2rem;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.modal-footer {
-  padding: 1.5rem 2rem;
-  border-top: 2px solid #e2e8f0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-}
-
-.btn-secondary {
-  padding: 0.75rem 1.5rem;
-  background: #f1f5f9;
-  color: #475569;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-secondary:hover {
-  background: #e2e8f0;
-}
-
-/* Task Form */
 .task-form {
-  background: #f8fafc;
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .form-row {
@@ -370,47 +308,46 @@ export default {
 }
 
 label {
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
-  color: #475569;
-}
-
-.task-input,
-.task-select {
-  padding: 0.75rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: border-color 0.2s ease;
-  font-family: inherit;
-}
-
-.task-input:focus,
-.task-select:focus {
-  outline: none;
-  border-color: #667eea;
+  color: var(--color-text-secondary);
 }
 
 .task-select {
   cursor: pointer;
-  background: white;
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2364748b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+.task-error {
+  margin-bottom: 0;
+  padding: 0.75rem 1rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #991b1b;
+  font-size: 0.875rem;
 }
 
 .task-add-btn {
-  padding: 0.75rem 1.75rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  background: var(--color-accent);
   color: white;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease;
   white-space: nowrap;
-  height: fit-content;
 }
 
 .task-add-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
+  background: var(--color-accent-hover);
 }
 
 .task-add-btn:disabled {
@@ -420,16 +357,15 @@ label {
 
 .tasks-divider {
   height: 1px;
-  background: #e2e8f0;
-  margin: 2rem 0;
+  background: var(--color-border);
+  margin: var(--space-4) 0;
 }
 
 .no-tasks {
   text-align: center;
-  padding: 3rem;
-  color: #64748b;
-  font-size: 1.1rem;
-  font-style: italic;
+  padding: var(--space-6);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .tasks-list {
@@ -439,28 +375,10 @@ label {
 }
 
 .task-item {
-  background: white;
-  border: 2px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 1rem 1.25rem;
-  transition: all 0.2s ease;
-}
-
-.task-item:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.task-item.priority-high {
-  border-left: 4px solid #dc2626;
-}
-
-.task-item.priority-medium {
-  border-left: 4px solid #f59e0b;
-}
-
-.task-item.priority-low {
-  border-left: 4px solid #2563eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
 }
 
 .task-item.completed {
@@ -483,10 +401,9 @@ label {
 }
 
 .task-checkbox {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   cursor: pointer;
-  accent-color: #667eea;
   flex-shrink: 0;
 }
 
@@ -494,38 +411,34 @@ label {
   flex: 1;
   cursor: pointer;
   user-select: none;
-  color: #0f172a;
-  font-size: 1rem;
+  font-size: var(--text-sm);
   font-weight: 600;
-  line-height: 1.4;
 }
 
 .task-item.completed .task-title {
   text-decoration: line-through;
-  color: #94a3b8;
+  color: var(--color-faint);
 }
 
 .task-delete-btn {
   width: 28px;
   height: 28px;
-  background: #ef4444;
-  color: white;
+  background: none;
+  color: var(--color-muted);
   border: none;
-  border-radius: 6px;
-  font-size: 1.25rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-lg);
   line-height: 1;
   cursor: pointer;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
   flex-shrink: 0;
 }
 
 .task-delete-btn:hover {
-  background: #dc2626;
-  transform: scale(1.1);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .task-footer {
@@ -534,28 +447,30 @@ label {
   gap: 1rem;
 }
 
-.priority-badge {
-  font-size: 0.688rem;
+.priority-badge,
+.status-badge {
+  font-size: var(--text-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  padding: 0.25rem 0.625rem;
-  border-radius: 4px;
-  letter-spacing: 0.025em;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-sm);
 }
 
-.priority-badge.high {
-  background: #fecaca;
-  color: #991b1b;
+.priority-badge.high,
+.status-badge.overdue {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
 }
 
-.priority-badge.medium {
-  background: #fed7aa;
-  color: #92400e;
+.priority-badge.medium,
+.status-badge.urgent {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
 }
 
-.priority-badge.low {
-  background: #dbeafe;
-  color: #1e40af;
+.priority-badge.low,
+.status-badge.upcoming {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
 }
 
 .task-due-date {
@@ -563,59 +478,19 @@ label {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.813rem;
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .task-due-date svg {
-  color: #94a3b8;
+  color: var(--color-faint);
 }
 
 .status-badge {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.25rem 0.625rem;
-  border-radius: 4px;
   margin-left: auto;
 }
 
-.status-badge.overdue {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.status-badge.urgent {
-  background: #fed7aa;
-  color: #92400e;
-}
-
-.status-badge.upcoming {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
 .status-badge.completed {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-/* Modal transitions */
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.modal-enter-active .modal-container,
-.modal-leave-active .modal-container {
-  transition: transform 0.3s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .modal-container,
-.modal-leave-to .modal-container {
-  transform: scale(0.9);
+  background: var(--color-success-soft);
+  color: var(--color-success-text);
 }
 </style>

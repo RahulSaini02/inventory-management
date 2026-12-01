@@ -70,7 +70,13 @@ npm install && npm run dev
 - Styles: `client/src/App.vue`
 
 ## Design System
-- Colors: Slate/gray (#0f172a, #64748b, #e2e8f0)
-- Status: green/blue/yellow/red
+- Layout: left sidebar (`client/src/components/AppSidebar.vue`), icon rail at 1100px and below; sticky filter bar above the content
+- Colors: Slate/gray (#0f172a, #64748b, #e2e8f0) with one blue accent (#2563eb); use the CSS variables on `:root` in `App.vue`
+- Status: green/blue/yellow/red, reserved for status
+- Sentence case for labels and table headers; no web fonts, UI libraries or icon packages
 - Charts: Custom SVG, CSS Grid for layouts
 - No emojis in UI
+
+## Note
+ - Always document non-obvious logic changes with comments
+ - code-reviewer agent should log all the bugs in @inventory-management/BUGS.md

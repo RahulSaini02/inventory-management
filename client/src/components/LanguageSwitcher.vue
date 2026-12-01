@@ -1,9 +1,12 @@
 <template>
-  <div class="language-switcher">
+  <div ref="root" class="language-switcher" @focusout="handleFocusOut" @keydown.esc="handleEscape">
     <button
       class="language-button"
+      :title="localeName"
+      ref="toggle"
+      type="button"
+      :aria-expanded="isDropdownOpen"
       @click="toggleDropdown"
-      @blur="handleBlur"
     >
       <svg
         width="20"
@@ -30,13 +33,14 @@
       </svg>
     </button>
 
-    <div v-if="isDropdownOpen" class="dropdown-menu">
+    <div v-if="isDropdownOpen" class="dropdown-menu" @mousedown.prevent>
       <button
         v-for="locale in availableLocales"
         :key="locale"
         class="dropdown-item"
         :class="{ active: currentLocale === locale }"
-        @mousedown.prevent="selectLanguage(locale)"
+        type="button"
+        @click="selectLanguage(locale)"
       >
         <span class="language-name">{{ getLanguageName(locale) }}</span>
         <svg
@@ -61,6 +65,8 @@ import { useI18n } from '../composables/useI18n'
 const { currentLocale, setLocale, availableLocales, localeName } = useI18n()
 
 const isDropdownOpen = ref(false)
+const root = ref(null)
+const toggle = ref(null)
 
 const languageNames = {
   en: 'English',
@@ -73,18 +79,30 @@ const getLanguageName = (locale) => {
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value
+  // Safari does not focus clicked buttons; Escape and focusout need focus in here
+  if (isDropdownOpen.value) toggle.value.focus()
 }
 
-const handleBlur = () => {
-  // Delay to allow mousedown events on dropdown items to fire first
-  setTimeout(() => {
-    isDropdownOpen.value = false
-  }, 200)
+// Close only when focus leaves the whole component, not when it moves between items
+const handleFocusOut = (event) => {
+  if (!root.value.contains(event.relatedTarget)) isDropdownOpen.value = false
+}
+
+// Also used after choosing an item, so focus is not lost with the removed menu
+const closeAndRefocus = () => {
+  isDropdownOpen.value = false
+  toggle.value.focus()
+}
+
+const handleEscape = (event) => {
+  if (!isDropdownOpen.value) return
+  event.stopPropagation()
+  closeAndRefocus()
 }
 
 const selectLanguage = (locale) => {
   setLocale(locale)
-  isDropdownOpen.value = false
+  closeAndRefocus()
 }
 </script>
 
@@ -94,53 +112,58 @@ const selectLanguage = (locale) => {
 }
 
 .language-button {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.2s ease;
   font-family: inherit;
-  font-size: 0.875rem;
-  color: #334155;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .language-button:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--color-subtle);
 }
 
 .globe-icon {
-  color: #64748b;
+  color: var(--color-muted);
   flex-shrink: 0;
 }
 
 .language-label {
+  flex: 1;
+  text-align: left;
   font-weight: 500;
 }
 
+/* The menu opens upward, so the closed chevron points up */
 .chevron {
-  color: #64748b;
+  color: var(--color-muted);
+  transform: rotate(180deg);
   transition: transform 0.2s ease;
   flex-shrink: 0;
 }
 
 .chevron-open {
-  transform: rotate(180deg);
+  transform: rotate(0deg);
 }
 
+/* Anchored above and to the left edge: the switcher sits at the bottom of the sidebar */
 .dropdown-menu {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  min-width: 160px;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  min-width: 180px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   z-index: 1000;
   overflow: hidden;
 }
@@ -150,26 +173,25 @@ const selectLanguage = (locale) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   background: none;
   border: none;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease;
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #334155;
+  color: var(--color-text-secondary);
 }
 
 .dropdown-item:hover {
-  background: #f8fafc;
+  background: var(--color-bg);
 }
 
 .dropdown-item.active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 
 .language-name {
@@ -177,7 +199,28 @@ const selectLanguage = (locale) => {
 }
 
 .check-icon {
-  color: #2563eb;
+  color: var(--color-accent);
   flex-shrink: 0;
+}
+
+/* Icon rail: globe only, with the language name kept for screen readers */
+@media (max-width: 1100px) {
+  .language-button {
+    justify-content: center;
+    padding: var(--space-2);
+  }
+
+  .language-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .chevron {
+    display: none;
+  }
 }
 </style>
