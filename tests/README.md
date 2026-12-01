@@ -10,9 +10,10 @@ tests/
 ├── backend/            # Backend API tests
 │   ├── conftest.py     # Test fixtures and configuration
 │   ├── test_inventory.py      # Inventory endpoint tests (10 tests)
-│   ├── test_orders.py         # Orders endpoint tests (15 tests)
+│   ├── test_orders.py         # Order, report and data integrity tests (21 tests)
 │   ├── test_dashboard.py      # Dashboard endpoint tests (13 tests)
-│   └── test_misc_endpoints.py # Demand, backlog, spending tests (13 tests)
+│   └── test_misc_endpoints.py # Demand, backlog, spending tests (17 tests)
+│   └── test_tasks_and_purchase_orders.py # Task and purchase order tests (4 tests)
 └── README.md           # This file
 ```
 
@@ -50,7 +51,7 @@ uv run pytest --cov=../server --cov-report=html
 
 ## Test Coverage
 
-**Total: 51 tests** covering all API endpoints:
+**Total: 65 tests** covering all API endpoints:
 
 ### Inventory Endpoints (10 tests)
 - ✓ Get all inventory items
@@ -62,17 +63,17 @@ uv run pytest --cov=../server --cov-report=html
 - ✓ Validate field structure
 - ✓ Validate data types
 
-### Orders Endpoints (15 tests)
-- ✓ Get all orders
-- ✓ Filter by warehouse, category, status
-- ✓ Filter by month and quarter
-- ✓ Multiple filter combinations
-- ✓ Get specific order by ID
-- ✓ Handle non-existent orders (404)
-- ✓ Validate order items structure
-- ✓ Validate status values
-- ✓ Validate date formats
-- ✓ Validate total value calculations
+### Orders, Reports and Data Integrity (21 tests)
+- ✓ Unique order ids and numbers
+- ✓ Combined filters; quarter matches its months
+- ✓ Invalid `month` values return 400
+- ✓ Delivered orders have a delivery date
+- ✓ Report endpoints honor filters
+- ✓ Demand, backlog and spending data are consistent
+
+### Tasks and Purchase Orders (4 tests)
+- ✓ Create, toggle, delete tasks; validation and 404s
+- ✓ Create and fetch purchase orders; 404, 409 and 422 cases
 
 ### Dashboard Endpoints (13 tests)
 - ✓ Get dashboard summary
@@ -84,8 +85,8 @@ uv run pytest --cov=../server --cov-report=html
   - Low stock items calculation
   - Total inventory value calculation
 
-### Miscellaneous Endpoints (13 tests)
-- **Demand Forecasts (3 tests)**
+### Miscellaneous Endpoints (17 tests)
+- **Demand Forecasts (5 tests)**
   - ✓ Get demand forecasts
   - ✓ Validate trend values
   - ✓ Validate non-negative values
@@ -96,7 +97,7 @@ uv run pytest --cov=../server --cov-report=html
   - ✓ Validate quantity logic
   - ✓ Validate days delayed
 
-- **Spending Data (4 tests)**
+- **Spending Data (6 tests)**
   - ✓ Get spending summary
   - ✓ Get monthly spending
   - ✓ Get category spending

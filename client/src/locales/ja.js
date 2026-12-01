@@ -6,6 +6,8 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    backlog: '受注残',
+    reports: 'レポート',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -14,6 +16,12 @@ export default {
   dashboard: {
     title: '概要',
     kpi: {
+      deliveredOfTotal: '{total}件中の配達済み ({percent})',
+      fillRateTarget: '固定目標: {target}%（バックオーダー以外の注文の割合）',
+      staticTarget: '固定目標: {target}',
+      companyTarget: '全社目標: {target}',
+      avgDeliveryTime: '平均配達日数',
+      basedOnDelivered: '配達済み{count}件に基づく',
       title: '主要業績評価指標',
       inventoryTurnover: '在庫回転率',
       ordersFulfilled: '注文履行数',
@@ -43,6 +51,8 @@ export default {
       title: 'カテゴリ別在庫価値'
     },
     inventoryShortages: {
+      actions: '操作',
+      filterNote: '期間と注文ステータスは在庫不足に適用されません',
       title: '在庫不足',
       noShortages: '在庫不足なし - すべての注文を履行できます！',
       noData: '選択したフィルターのデータがありません',
@@ -131,6 +141,9 @@ export default {
 
   // Finance/Spending
   finance: {
+    companyWide: '全社',
+    profitUnavailable: '非表示: 収益は絞り込まれていますが、コストは全社分です',
+    revenueFilteredNote: '場所、カテゴリ、注文ステータスは収益のみを絞り込みます。コストは全社分です。',
     title: '財務ダッシュボード',
     description: '収益、コスト、財務パフォーマンスの追跡',
     totalRevenue: '総収益',
@@ -154,10 +167,14 @@ export default {
       overhead: '間接費'
     },
     categorySpending: {
+      scope: '通年・全社',
       title: 'カテゴリ別支出',
       ofTotal: '全体の'
     },
     transactions: {
+      scope: '期間と場所で絞り込み',
+      empty: '選択した期間と場所の取引はありません。記録されている取引は2025年9月分です。',
+      details: '取引詳細',
       title: '最近の取引',
       id: 'ID',
       description: '説明',
@@ -190,6 +207,8 @@ export default {
 
   // Filters
   filters: {
+    reset: 'すべてのフィルターをリセット',
+    notApplicable: 'このページではこのフィルターは適用されません',
     timePeriod: '期間',
     location: '場所',
     category: 'カテゴリ',
@@ -295,6 +314,10 @@ export default {
 
   // Tasks Modal
   tasks: {
+    deleteTask: 'タスクを削除',
+    saveFailed: 'タスクを保存できませんでした。もう一度お試しください。',
+    updateFailed: 'タスクを更新できませんでした。もう一度お試しください。',
+    deleteFailed: 'タスクを削除できませんでした。もう一度お試しください。',
     title: 'マイタスク',
     taskTitle: 'タスク名',
     taskTitlePlaceholder: 'タスク名を入力...',
@@ -311,8 +334,63 @@ export default {
     selectLanguage: '言語を選択'
   },
 
+  purchaseOrder: {
+    create: '発注書を作成',
+    view: '発注書を表示',
+    createTitle: '発注書の作成',
+    statusPending: '保留中',
+    viewTitle: '発注書',
+    shortage: '不足: {count}単位',
+    number: '発注番号',
+    status: 'ステータス',
+    supplier: '仕入先名',
+    quantity: '数量',
+    unitCost: '単価',
+    unitCostUsd: '単価（米ドル）',
+    total: '合計',
+    expectedDelivery: '納品予定日',
+    created: '作成日',
+    notes: '備考',
+    submit: '発注する',
+    submitting: '作成中...',
+    invalid: '仕入先、1以上の整数の数量、0より大きい単価、納品日を入力してください。',
+    createFailed: '発注書を作成できませんでした',
+    loadFailed: '発注書を読み込めませんでした'
+  },
+
+  backlog: {
+    title: '受注残管理',
+    description: '在庫不足の追跡と解消',
+    highPriority: '優先度: 高',
+    mediumPriority: '優先度: 中',
+    lowPriority: '優先度: 低',
+    totalItems: '受注残の総数',
+    items: '受注残一覧'
+  },
+
+  reports: {
+    title: '業績レポート',
+    description: '四半期の業績指標と月次トレンドを表示',
+    quarterly: '四半期業績',
+    quarter: '四半期',
+    totalOrders: '総注文数',
+    totalRevenue: '総収益',
+    avgOrderValue: '平均注文額',
+    fulfillmentRate: '履行率',
+    monthlyTrend: '月次収益トレンド',
+    monthOverMonth: '前月比分析',
+    month: '月',
+    orders: '注文数',
+    revenue: '収益',
+    change: '増減',
+    growthRate: '成長率',
+    avgMonthlyRevenue: '月平均収益',
+    bestQuarter: '最高実績の四半期'
+  },
+
   // Common
   common: {
+    notAvailable: '該当なし',
     loading: '読み込み中...',
     error: 'エラー',
     noData: 'データがありません',

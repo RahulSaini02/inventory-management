@@ -13,23 +13,12 @@
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.inventoryTurnover') }}</span>
-            </div>
-            <div class="kpi-value">4.2</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 4.5 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" style="width: 93.33%"></div>
-            </div>
-          </div>
-
-          <div class="kpi-card">
-            <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.ordersFulfilled') }}</span>
             </div>
-            <div class="kpi-value">{{ ordersData.fulfilled }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ ordersData.goal }} ({{ calculatePercentage(ordersData.fulfilled, ordersData.goal) }}%)</div>
+            <div class="kpi-value">{{ kpis.delivered }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.deliveredOfTotal', { total: kpis.total, percent: formatPercent(kpis.deliveredRate) }) }}</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: calculatePercentage(ordersData.fulfilled, ordersData.goal) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: (kpis.deliveredRate || 0) + '%' }"></div>
             </div>
           </div>
 
@@ -37,10 +26,10 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.orderFillRate') }}</span>
             </div>
-            <div class="kpi-value">{{ fillRate }}%</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 95% ({{ fillRate - 95 > 0 ? '+' : '' }}{{ (fillRate - 95).toFixed(2) }}%)</div>
+            <div class="kpi-value">{{ formatPercent(kpis.fillRate) }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.fillRateTarget', { target: FILL_RATE_TARGET }) }}</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress success" :style="{ width: (fillRate / 95 * 100) + '%' }"></div>
+              <div class="kpi-progress success" :style="{ width: Math.min((kpis.fillRate || 0) / FILL_RATE_TARGET * 100, 100) + '%' }"></div>
             </div>
           </div>
 
@@ -48,22 +37,22 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t(selectedPeriod === 'all' ? 'dashboard.kpi.revenueYTD' : 'dashboard.kpi.revenueMTD') }}</span>
             </div>
-            <div class="kpi-value">{{ formatCurrency(Math.round(summary.total_orders_value), selectedCurrency) }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ formatCurrency(revenueGoal, selectedCurrency) }} ({{ summary.total_orders_value > revenueGoal ? '+' : '' }}{{ ((summary.total_orders_value / revenueGoal - 1) * 100).toFixed(1) }}%)</div>
+            <div class="kpi-value">{{ formatCurrency(summary.total_orders_value || 0, selectedCurrency) }}</div>
+            <div class="kpi-goal">
+              {{ t(isRevenueSubset ? 'dashboard.kpi.companyTarget' : 'dashboard.kpi.staticTarget', { target: formatCurrency(revenueGoal, selectedCurrency) }) }}
+              <template v-if="!isRevenueSubset">({{ revenueVariance }})</template>
+            </div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: Math.min((summary.total_orders_value / revenueGoal * 100), 100) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: Math.min(((summary.total_orders_value || 0) / revenueGoal * 100), 100) + '%' }"></div>
             </div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.avgProcessingTime') }}</span>
+              <span class="kpi-label">{{ t('dashboard.kpi.avgDeliveryTime') }}</span>
             </div>
-            <div class="kpi-value">2.8</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 3.0 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress success" style="width: 93.33%"></div>
-            </div>
+            <div class="kpi-value">{{ formatDays(orderHealthMetrics.avgFulfillmentDays) }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.basedOnDelivered', { count: orderHealthMetrics.datedDeliveries }) }}</div>
           </div>
         </div>
       </div>
@@ -87,18 +76,18 @@
                 <svg viewBox="0 0 200 200" class="donut-svg-compact">
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#e2e8f0" stroke-width="25"/>
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#10b981" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.delivered)} 408`"
+                    :stroke-dasharray="`${getCircleSegment(statusData.delivered)} ${CIRCUMFERENCE}`"
                     stroke-dashoffset="0" transform="rotate(-90 100 100)"/>
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#3b82f6" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.shipped)} 408`"
+                    :stroke-dasharray="`${getCircleSegment(statusData.shipped)} ${CIRCUMFERENCE}`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered)}`"
                     transform="rotate(-90 100 100)"/>
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#f59e0b" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.processing)} 408`"
+                    :stroke-dasharray="`${getCircleSegment(statusData.processing)} ${CIRCUMFERENCE}`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped)}`"
                     transform="rotate(-90 100 100)"/>
                   <circle cx="100" cy="100" r="65" fill="none" stroke="#ef4444" stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.backordered)} 408`"
+                    :stroke-dasharray="`${getCircleSegment(statusData.backordered)} ${CIRCUMFERENCE}`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped) + getCircleSegment(statusData.processing)}`"
                     transform="rotate(-90 100 100)"/>
                   <text x="100" y="90" text-anchor="middle" class="donut-center-label">{{ t('dashboard.orderHealth.total') }}</text>
@@ -124,13 +113,13 @@
                 </div>
                 <div class="health-metric">
                   <div class="health-metric-label">{{ t('dashboard.orderHealth.onTimeRate') }}</div>
-                  <div class="health-metric-value" :class="{ 'metric-good': orderHealthMetrics.onTimeRate >= 90, 'metric-warning': orderHealthMetrics.onTimeRate < 90 && orderHealthMetrics.onTimeRate >= 75, 'metric-bad': orderHealthMetrics.onTimeRate < 75 }">
-                    {{ orderHealthMetrics.onTimeRate.toFixed(1) }}%
+                  <div class="health-metric-value" :class="onTimeClass">
+                    {{ formatPercent(orderHealthMetrics.onTimeRate) }}
                   </div>
                 </div>
                 <div class="health-metric">
                   <div class="health-metric-label">{{ t('dashboard.orderHealth.avgFulfillmentDays') }}</div>
-                  <div class="health-metric-value">{{ orderHealthMetrics.avgFulfillmentDays.toFixed(1) }}</div>
+                  <div class="health-metric-value">{{ formatDays(orderHealthMetrics.avgFulfillmentDays) }}</div>
                 </div>
               </div>
             </div>
@@ -148,7 +137,7 @@
                 <div class="h-bar-label">{{ translateCategory(cat.name) }}</div>
                 <div class="h-bar-container">
                   <div class="h-bar" :style="{ width: (cat.value / maxCategoryValue * 100) + '%', background: cat.color }">
-                    <span class="h-bar-value">{{ selectedCurrency === 'JPY' ? formatCurrency(cat.value, selectedCurrency) : `$${(cat.value / 1000).toFixed(1)}K` }}</span>
+                    <span class="h-bar-value">{{ formatCompactCurrency(cat.value, selectedCurrency) }}</span>
                   </div>
                 </div>
               </div>
@@ -161,6 +150,7 @@
         <div class="card chart-card full-width">
           <div class="card-header">
             <h3 class="card-title">{{ t('dashboard.inventoryShortages.title') }} ({{ backlogItems.length }})</h3>
+            <span v-if="selectedPeriod !== 'all' || selectedStatus !== 'all'" class="header-meta">{{ t('dashboard.inventoryShortages.filterNote') }}</span>
           </div>
           <div v-if="backlogItems.length === 0" class="no-backlog">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="success-icon">
@@ -180,7 +170,7 @@
                   <th>{{ t('dashboard.inventoryShortages.shortage') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.daysDelayed') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.priority') }}</th>
-                  <th>Actions</th>
+                  <th>{{ t('dashboard.inventoryShortages.actions') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,18 +200,18 @@
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
+                      v-if="!item.has_purchase_order"
                       @click.stop="openPOModal(item)"
                       class="po-button create"
                     >
-                      Create PO
+                      {{ t('purchaseOrder.create') }}
                     </button>
                     <button
                       v-else
                       @click.stop="viewPO(item)"
                       class="po-button view"
                     >
-                      View PO
+                      {{ t('purchaseOrder.view') }}
                     </button>
                   </td>
                 </tr>
@@ -292,6 +282,7 @@
       :mode="poModalMode"
       @close="showPOModal = false"
       @po-created="handlePOCreated"
+      @po-exists="markHasPO"
     />
   </div>
 </template>
@@ -301,15 +292,24 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
-import { formatCurrency } from '../utils/currency'
+import { formatCurrency, formatCompactCurrency } from '../utils/currency'
+import { formatLocalDate } from '../utils/date'
+import { useRequestGuard } from '../composables/useRequestGuard'
+import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
+
+// Radius 65 donut
+const CIRCUMFERENCE = 2 * Math.PI * 65
+// Static business target, not derived from data
+const FILL_RATE_TARGET = 95
 
 export default {
   name: 'Dashboard',
   components: {
     ProductDetailModal,
     BacklogDetailModal,
+    PurchaseOrderModal
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
@@ -318,6 +318,8 @@ export default {
     const summary = ref({})
     const allOrders = ref([])
     const inventoryItems = ref([])
+    // Unfiltered, used only to look up product details by SKU
+    const allInventory = ref([])
 
     // Modal state
     const showProductModal = ref(false)
@@ -337,9 +339,6 @@ export default {
       getCurrentFilters
     } = useFilters()
 
-    const ordersData = ref({ fulfilled: 187, goal: 200 })
-    const fillRate = ref(96.8)
-
     const revenueGoal = computed(() => {
       // $800K per month, so if looking at all months (12 months), goal is 12 * 800K = 9.6M
       const monthlyGoal = 800000
@@ -349,11 +348,14 @@ export default {
       return monthlyGoal // $800,000 for a single month
     })
 
-    const revenueGoalDisplay = computed(() => {
-      if (revenueGoal.value >= 1000000) {
-        return `$${(revenueGoal.value / 1000000).toFixed(1)}M`
-      }
-      return `$${(revenueGoal.value / 1000).toFixed(0)}K`
+    // The revenue target is company-wide, so don't compare a subset against it
+    const isRevenueSubset = computed(() =>
+      selectedLocation.value !== 'all' || selectedCategory.value !== 'all' || selectedStatus.value !== 'all'
+    )
+
+    const revenueVariance = computed(() => {
+      const variance = ((summary.value.total_orders_value || 0) / revenueGoal.value - 1) * 100
+      return `${variance > 0 ? '+' : ''}${variance.toFixed(1)}%`
     })
 
     const statusData = computed(() => {
@@ -370,38 +372,53 @@ export default {
       const totalValue = allOrders.value.reduce((sum, order) => sum + (order.total_value || 0), 0)
       const avgOrderValue = totalOrders > 0 ? totalValue / totalOrders : 0
 
-      // Calculate on-time delivery rate (delivered orders that arrived on or before expected date)
-      const deliveredOrders = allOrders.value.filter(o => o.status.toLowerCase() === 'delivered')
-      const onTimeDeliveries = deliveredOrders.filter(o => {
-        if (o.actual_delivery && o.expected_delivery) {
-          return new Date(o.actual_delivery) <= new Date(o.expected_delivery)
-        }
-        return false
-      }).length
-      const onTimeRate = deliveredOrders.length > 0 ? (onTimeDeliveries / deliveredOrders.length) * 100 : 0
+      // Only delivered orders with the needed dates count; null means no data
+      const delivered = allOrders.value.filter(o => o.status.toLowerCase() === 'delivered')
 
-      // Calculate average fulfillment speed (days from order to delivery for delivered orders)
-      let totalDays = 0
-      let countWithDates = 0
-      deliveredOrders.forEach(o => {
-        if (o.order_date && o.actual_delivery) {
-          const orderDate = new Date(o.order_date)
-          const deliveryDate = new Date(o.actual_delivery)
-          const days = Math.round((deliveryDate - orderDate) / (1000 * 60 * 60 * 24))
-          totalDays += days
-          countWithDates++
-        }
-      })
-      const avgFulfillmentDays = countWithDates > 0 ? totalDays / countWithDates : 0
+      // On time = delivered on or before the expected day
+      const withBothDates = delivered.filter(o => o.actual_delivery && o.expected_delivery)
+      const onTime = withBothDates.filter(o => o.actual_delivery.slice(0, 10) <= o.expected_delivery.slice(0, 10)).length
+      const onTimeRate = withBothDates.length > 0 ? (onTime / withBothDates.length) * 100 : null
+
+      // Days from order to delivery
+      const durations = delivered
+        .map(o => (new Date(o.actual_delivery) - new Date(o.order_date)) / (1000 * 60 * 60 * 24))
+        .filter(Number.isFinite)
+      const avgFulfillmentDays = durations.length > 0
+        ? durations.reduce((sum, days) => sum + Math.round(days), 0) / durations.length
+        : null
 
       return {
         totalOrders,
         totalValue,
         avgOrderValue,
         onTimeRate,
-        avgFulfillmentDays
+        avgFulfillmentDays,
+        datedDeliveries: durations.length
       }
     })
+
+    // Fulfilled = delivered orders; fill rate = share of orders not backordered
+    const kpis = computed(() => {
+      const total = allOrders.value.length
+      const { delivered, backordered } = statusData.value
+      return {
+        total,
+        delivered,
+        deliveredRate: total > 0 ? (delivered / total) * 100 : null,
+        fillRate: total > 0 ? ((total - backordered) / total) * 100 : null
+      }
+    })
+
+    const onTimeClass = computed(() => {
+      const rate = orderHealthMetrics.value.onTimeRate
+      if (rate === null) return ''
+      if (rate >= 90) return 'metric-good'
+      return rate >= 75 ? 'metric-warning' : 'metric-bad'
+    })
+
+    const formatPercent = (value) => value === null ? '-' : `${value.toFixed(1)}%`
+    const formatDays = (value) => value === null ? '-' : value.toFixed(1)
 
     const categoryData = computed(() => {
       // Group inventory by category and calculate values
@@ -496,15 +513,8 @@ export default {
           order.items.forEach(item => {
             const sku = item.sku
 
-            // Find matching inventory item to get full product details
-            // Note: inventoryItems is also filtered by API based on: warehouse, category
-            const invItem = inventoryItems.value.find(i => i.sku === sku)
-
-            // Skip products that don't match current inventory filters
-            // (e.g., if filtering by warehouse A, don't show products from warehouse B)
-            if (!invItem && (selectedLocation.value !== 'all' || selectedCategory.value !== 'all')) {
-              return // Skip this product as it doesn't match inventory filters
-            }
+            // Orders are already filtered by the API; inventory is only a lookup
+            const invItem = allInventory.value.find(i => i.sku === sku)
 
             if (!productMap[sku]) {
               productMap[sku] = {
@@ -512,6 +522,8 @@ export default {
                 sku: sku,
                 category: invItem?.category || 'Unknown',
                 warehouse: invItem?.warehouse || 'Unknown',
+                quantityOnHand: invItem?.quantity_on_hand,
+                reorderPoint: invItem?.reorder_point,
                 unitsOrdered: 0,
                 revenue: 0,
                 stockLevel: invItem ? (invItem.quantity_on_hand > invItem.reorder_point ? 'In Stock' : 'Low Stock') : 'Unknown',
@@ -529,60 +541,47 @@ export default {
         }
       })
 
-      // Convert to array, sort by first order date (earliest first = January at top), then by revenue, and take top 12
       return Object.values(productMap)
-        .sort((a, b) => {
-          // Sort by first order date (earliest first)
-          // This ensures products first ordered in January appear before those first ordered in December
-          const dateA = new Date(a.firstOrderDate || '9999-12-31')
-          const dateB = new Date(b.firstOrderDate || '9999-12-31')
-          if (dateA.getTime() !== dateB.getTime()) {
-            return dateA.getTime() - dateB.getTime() // Earlier dates come first
-          }
-          // If dates are equal, sort by revenue (highest first)
-          return b.revenue - a.revenue
-        })
+        .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 12)
     })
 
     const allBacklogItems = ref([])
 
-    // Filter backlog based on inventory filters
-    const backlogItems = computed(() => {
-      if (selectedLocation.value === 'all' && selectedCategory.value === 'all') {
-        return allBacklogItems.value
-      }
+    // Backlog items carry the warehouse and category of their order
+    const backlogItems = computed(() => allBacklogItems.value.filter(item =>
+      (selectedLocation.value === 'all' || item.warehouse === selectedLocation.value) &&
+      (selectedCategory.value === 'all' || item.category?.toLowerCase() === selectedCategory.value)
+    ))
 
-      // Get SKUs of items that match the filters
-      const validSkus = new Set(inventoryItems.value.map(item => item.sku))
-      return allBacklogItems.value.filter(b => validSkus.has(b.item_sku))
-    })
+    const nextRequest = useRequestGuard()
 
     const loadData = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
 
-        const [summaryData, ordersData, inventoryData, backlogData] = await Promise.all([
+        const [summaryData, ordersData, inventoryData, lookupData, backlogData] = await Promise.all([
           api.getDashboardSummary(filters),
           api.getOrders(filters),
           api.getInventory(filters),
+          api.getInventory(),
           api.getBacklog()
         ])
+        if (!isCurrent()) return
 
         summary.value = summaryData
         allOrders.value = ordersData
         inventoryItems.value = inventoryData
+        allInventory.value = lookupData
         allBacklogItems.value = backlogData
       } catch (err) {
-        error.value = 'Failed to load dashboard data: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load dashboard data: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
-    }
-
-    const calculatePercentage = (value, goal) => {
-      return ((value / goal) * 100).toFixed(2)
     }
 
     // Compute total orders once for efficiency
@@ -592,7 +591,7 @@ export default {
     })
 
     const getCircleSegment = (value) => {
-      return totalOrders.value > 0 ? (value / totalOrders.value) * 440 : 0
+      return totalOrders.value > 0 ? (value / totalOrders.value) * CIRCUMFERENCE : 0
     }
 
     const getStockBadge = (level) => {
@@ -633,11 +632,9 @@ export default {
     }
 
     const formatDate = (dateString) => {
-      if (!dateString) return '-'
       const { currentLocale } = useI18n()
       const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
-      const date = new Date(dateString)
-      return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+      return formatLocalDate(dateString, locale, { month: 'short', day: 'numeric', year: 'numeric' })
     }
 
     const showProductDetail = (product) => {
@@ -662,14 +659,15 @@ export default {
       showPOModal.value = true
     }
 
+    const markHasPO = (backlogItemId) => {
+      const item = allBacklogItems.value.find(b => b.id === backlogItemId)
+      if (item) item.has_purchase_order = true
+    }
+
     const handlePOCreated = (poData) => {
-      // Update the backlog item with the new PO ID
-      const item = allBacklogItems.value.find(b => b.id === poData.backlog_item_id)
-      if (item) {
-        item.purchase_order_id = poData.id
-        item.purchase_order = poData
-      }
-      showPOModal.value = false
+      markHasPO(poData.backlog_item_id)
+      // The user may have moved on to another item while this was saving
+      if (selectedBacklogForPO.value?.id === poData.backlog_item_id) showPOModal.value = false
     }
 
     // Watch for filter changes and reload data
@@ -684,8 +682,16 @@ export default {
       loading,
       error,
       summary,
-      ordersData,
-      fillRate,
+      kpis,
+      isRevenueSubset,
+      revenueVariance,
+      onTimeClass,
+      formatPercent,
+      formatDays,
+      CIRCUMFERENCE,
+      FILL_RATE_TARGET,
+      formatCompactCurrency,
+      selectedStatus,
       statusData,
       orderHealthMetrics,
       categoryData,
@@ -694,7 +700,6 @@ export default {
       maxOrderCount,
       topProducts,
       backlogItems,
-      calculatePercentage,
       getCircleSegment,
       getStockBadge,
       translateCategory,
@@ -702,7 +707,6 @@ export default {
       translatePriority,
       formatDate,
       revenueGoal,
-      revenueGoalDisplay,
       showProductModal,
       selectedProduct,
       showProductDetail,
@@ -720,7 +724,8 @@ export default {
       poModalMode,
       openPOModal,
       viewPO,
-      handlePOCreated
+      handlePOCreated,
+      markHasPO
     }
   }
 }

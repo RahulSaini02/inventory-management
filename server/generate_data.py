@@ -1,29 +1,22 @@
 """
 Script to generate sample data spread across all months of 2025
+
+WARNING: this overwrites data/orders.json with a different set from the committed
+one. data/backlog_items.json refers to specific committed orders and must be
+realigned afterwards.
 """
 import json
 import random
+from pathlib import Path
 from datetime import datetime, timedelta
 
-# Product catalog
+BASE_DIR = Path(__file__).resolve().parent
+random.seed(2025)  # same output on every run
+
+# Product catalog comes from inventory so order SKUs always exist there
 products = [
-    {"sku": "WDG-001", "name": "Industrial Widget Type A", "category": "Widgets", "price": 24.99},
-    {"sku": "WDG-002", "name": "Industrial Widget Type B", "category": "Widgets", "price": 29.99},
-    {"sku": "WDG-003", "name": "Industrial Widget Type C", "category": "Widgets", "price": 34.50},
-    {"sku": "BRG-102", "name": "Steel Bearing Assembly", "category": "Components", "price": 89.50},
-    {"sku": "BRG-103", "name": "Ceramic Bearing Assembly", "category": "Components", "price": 125.00},
-    {"sku": "GSK-203", "name": "High-Temperature Gasket", "category": "Components", "price": 12.75},
-    {"sku": "GSK-204", "name": "Standard Gasket", "category": "Components", "price": 8.50},
-    {"sku": "GSK-205", "name": "Heavy Duty Gasket", "category": "Components", "price": 15.99},
-    {"sku": "MTR-304", "name": "Electric Motor 5HP", "category": "Equipment", "price": 445.00},
-    {"sku": "MTR-305", "name": "Electric Motor 10HP", "category": "Equipment", "price": 725.00},
-    {"sku": "MTR-306", "name": "Electric Motor 3HP", "category": "Equipment", "price": 325.00},
-    {"sku": "FLT-405", "name": "Oil Filter Cartridge", "category": "Consumables", "price": 8.25},
-    {"sku": "FLT-406", "name": "Air Filter Cartridge", "category": "Consumables", "price": 6.50},
-    {"sku": "FLT-407", "name": "Fuel Filter Cartridge", "category": "Consumables", "price": 7.75},
-    {"sku": "VLV-506", "name": "Pressure Relief Valve", "category": "Components", "price": 156.00},
-    {"sku": "VLV-507", "name": "Ball Valve", "category": "Components", "price": 95.00},
-    {"sku": "VLV-508", "name": "Gate Valve", "category": "Components", "price": 110.50},
+    {"sku": i["sku"], "name": i["name"], "category": i["category"], "price": i["unit_cost"]}
+    for i in json.loads((BASE_DIR / "data" / "inventory.json").read_text())
 ]
 
 customers = [
@@ -39,7 +32,7 @@ customers = [
     "Summit Parts Corp", "Velocity Industries"
 ]
 
-warehouses = ["A", "B", "C"]
+warehouses = ["San Francisco", "London", "Tokyo"]
 statuses = ["Delivered", "Shipped", "Processing", "Backordered"]
 
 # Generate orders for each month of 2025
@@ -109,7 +102,7 @@ for month in range(1, 13):  # Jan to Dec
             "total_value": round(total_value, 2)
         }
 
-        if status == "Delivered" and month <= 10:
+        if status == "Delivered":
             actual_delivery = order_datetime + timedelta(days=random.randint(6, delivery_days + 2))
             order["actual_delivery"] = actual_delivery.strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -117,7 +110,7 @@ for month in range(1, 13):  # Jan to Dec
         order_id += 1
 
 # Save to file
-with open('data/orders.json', 'w') as f:
+with open(BASE_DIR / 'data' / 'orders.json', 'w') as f:
     json.dump(orders, f, indent=2)
 
 print(f"Generated {len(orders)} orders across 12 months of 2025")

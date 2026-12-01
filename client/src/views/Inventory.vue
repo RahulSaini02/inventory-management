@@ -60,8 +60,8 @@
                 <td>{{ translateCategory(item.category) }}</td>
                 <td><strong>{{ item.quantity_on_hand }}</strong></td>
                 <td>{{ item.reorder_point }}</td>
-                <td>{{ currencySymbol }}{{ item.unit_cost.toFixed(2) }}</td>
-                <td><strong>{{ currencySymbol }}{{ (item.quantity_on_hand * item.unit_cost).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}</strong></td>
+                <td>{{ formatMoney(item.unit_cost) }}</td>
+                <td><strong>{{ formatMoney(item.quantity_on_hand * item.unit_cost) }}</strong></td>
                 <td>{{ translateWarehouse(item.location) }}</td>
                 <td>
                   <span :class="['badge', getStockStatusClass(item)]">
@@ -88,6 +88,8 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { useRequestGuard } from '../composables/useRequestGuard'
+import { formatCurrencyWithDecimals } from '../utils/currency'
 import InventoryDetailModal from '../components/InventoryDetailModal.vue'
 
 export default {
@@ -98,9 +100,7 @@ export default {
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
 
-    const currencySymbol = computed(() => {
-      return currentCurrency.value === 'JPY' ? '¥' : '$'
-    })
+    const formatMoney = (value) => formatCurrencyWithDecimals(value, currentCurrency.value, 2)
 
     const loading = ref(true)
     const error = ref(null)
@@ -149,19 +149,24 @@ export default {
       })
     })
 
+    const nextRequest = useRequestGuard()
+
     const loadInventory = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
         // Inventory doesn't support month/status filters, only warehouse and category
-        items.value = await api.getInventory({
+        const data = await api.getInventory({
           warehouse: filters.warehouse,
           category: filters.category
         })
+        if (isCurrent()) items.value = data
       } catch (err) {
-        error.value = 'Failed to load inventory: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load inventory: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
     }
 
@@ -216,7 +221,7 @@ export default {
       showItemModal,
       selectedItem,
       showItemDetail,
-      currencySymbol,
+      formatMoney,
       translateProductName,
       translateWarehouse
     }

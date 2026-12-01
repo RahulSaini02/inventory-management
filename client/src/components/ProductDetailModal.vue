@@ -47,17 +47,17 @@
 
               <div class="info-item">
                 <div class="info-label">Total Revenue</div>
-                <div class="info-value">{{ currencySymbol }}{{ product.revenue.toLocaleString() }}</div>
+                <div class="info-value">{{ formatCurrency(product.revenue, currentCurrency) }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Current Stock</div>
-                <div class="info-value">{{ product.quantityOnHand }} units</div>
+                <div class="info-value">{{ product.quantityOnHand === undefined ? 'N/A' : `${product.quantityOnHand} units` }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Reorder Point</div>
-                <div class="info-value">{{ product.reorderPoint }} units</div>
+                <div class="info-value">{{ product.reorderPoint === undefined ? 'N/A' : `${product.reorderPoint} units` }}</div>
               </div>
 
               <div class="info-item">
@@ -86,14 +86,11 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { useI18n } from '../composables/useI18n'
+import { formatCurrency } from '../utils/currency'
+import { formatLocalDate } from '../utils/date'
 
 const { currentCurrency } = useI18n()
-
-const currencySymbol = computed(() => {
-  return currentCurrency.value === 'JPY' ? '¥' : '$'
-})
 
 const props = defineProps({
   isOpen: {
@@ -112,15 +109,11 @@ const close = () => {
   emit('close')
 }
 
-const formatDate = (dateString) => {
-  if (!dateString) return 'N/A'
-  const date = new Date(dateString)
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
-}
+const formatDate = (dateString) => formatLocalDate(dateString, 'en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric'
+}, 'N/A')
 
 const getStockBadgeClass = (stockLevel) => {
   if (stockLevel === 'In Stock') return 'success'

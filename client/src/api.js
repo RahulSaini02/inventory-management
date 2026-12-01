@@ -2,13 +2,18 @@ import axios from 'axios'
 
 const API_BASE_URL = 'http://localhost:8001/api'
 
+// Query string for the global filters, skipping 'all'
+const filterParams = (filters, keys = ['warehouse', 'category', 'status', 'month']) => {
+  const params = new URLSearchParams()
+  keys.forEach(key => {
+    if (filters[key] && filters[key] !== 'all') params.append(key, filters[key])
+  })
+  return params.toString()
+}
+
 export const api = {
   async getInventory(filters = {}) {
-    const params = new URLSearchParams()
-    if (filters.warehouse && filters.warehouse !== 'all') params.append('warehouse', filters.warehouse)
-    if (filters.category && filters.category !== 'all') params.append('category', filters.category)
-
-    const response = await axios.get(`${API_BASE_URL}/inventory?${params.toString()}`)
+    const response = await axios.get(`${API_BASE_URL}/inventory?${filterParams(filters, ['warehouse', 'category'])}`)
     return response.data
   },
 
@@ -18,13 +23,7 @@ export const api = {
   },
 
   async getOrders(filters = {}) {
-    const params = new URLSearchParams()
-    if (filters.warehouse && filters.warehouse !== 'all') params.append('warehouse', filters.warehouse)
-    if (filters.category && filters.category !== 'all') params.append('category', filters.category)
-    if (filters.status && filters.status !== 'all') params.append('status', filters.status)
-    if (filters.month && filters.month !== 'all') params.append('month', filters.month)
-
-    const response = await axios.get(`${API_BASE_URL}/orders?${params.toString()}`)
+    const response = await axios.get(`${API_BASE_URL}/orders?${filterParams(filters)}`)
     return response.data
   },
 
@@ -44,13 +43,17 @@ export const api = {
   },
 
   async getDashboardSummary(filters = {}) {
-    const params = new URLSearchParams()
-    if (filters.warehouse && filters.warehouse !== 'all') params.append('warehouse', filters.warehouse)
-    if (filters.category && filters.category !== 'all') params.append('category', filters.category)
-    if (filters.status && filters.status !== 'all') params.append('status', filters.status)
-    if (filters.month && filters.month !== 'all') params.append('month', filters.month)
+    const response = await axios.get(`${API_BASE_URL}/dashboard/summary?${filterParams(filters)}`)
+    return response.data
+  },
 
-    const response = await axios.get(`${API_BASE_URL}/dashboard/summary?${params.toString()}`)
+  async getQuarterlyReports(filters = {}) {
+    const response = await axios.get(`${API_BASE_URL}/reports/quarterly?${filterParams(filters)}`)
+    return response.data
+  },
+
+  async getMonthlyTrends(filters = {}) {
+    const response = await axios.get(`${API_BASE_URL}/reports/monthly-trends?${filterParams(filters)}`)
     return response.data
   },
 

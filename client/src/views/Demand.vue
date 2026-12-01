@@ -20,7 +20,7 @@
           <div class="trend-items">
             <div v-for="item in getForecastsByTrend('increasing').slice(0, 5)" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change">+{{ getChangePercent(item) }}%</span>
+              <span class="item-change">{{ getChangePercent(item) }}</span>
             </div>
             <div v-if="getForecastsByTrend('increasing').length > 5" class="more-items">
               +{{ getForecastsByTrend('increasing').length - 5 }} {{ t('demand.more') }}
@@ -39,7 +39,7 @@
           <div class="trend-items">
             <div v-for="item in getForecastsByTrend('stable').slice(0, 5)" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change neutral">{{ getChangePercent(item) }}%</span>
+              <span class="item-change neutral">{{ getChangePercent(item) }}</span>
             </div>
             <div v-if="getForecastsByTrend('stable').length > 5" class="more-items">
               +{{ getForecastsByTrend('stable').length - 5 }} {{ t('demand.more') }}
@@ -58,7 +58,7 @@
           <div class="trend-items">
             <div v-for="item in getForecastsByTrend('decreasing').slice(0, 5)" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change">{{ getChangePercent(item) }}%</span>
+              <span class="item-change">{{ getChangePercent(item) }}</span>
             </div>
             <div v-if="getForecastsByTrend('decreasing').length > 5" class="more-items">
               +{{ getForecastsByTrend('decreasing').length - 5 }} {{ t('demand.more') }}
@@ -92,7 +92,7 @@
                 <td><strong>{{ forecast.forecasted_demand }}</strong></td>
                 <td>
                   <span :style="{ color: getChangeColor(forecast) }">
-                    {{ getChangePercent(forecast) }}%
+                    {{ getChangePercent(forecast) }}
                   </span>
                 </td>
                 <td>
@@ -115,6 +115,7 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { useRequestGuard } from '../composables/useRequestGuard'
 
 export default {
   name: 'Demand',
@@ -139,9 +140,13 @@ export default {
       return allForecasts.value.filter(f => validSkus.has(f.item_sku))
     })
 
+    const nextRequest = useRequestGuard()
+
     const loadForecasts = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
 
         const [forecastsData, inventoryData] = await Promise.all([
@@ -151,13 +156,14 @@ export default {
             category: filters.category
           })
         ])
+        if (!isCurrent()) return
 
         allForecasts.value = forecastsData
         inventoryItems.value = inventoryData
       } catch (err) {
-        error.value = 'Failed to load demand forecasts: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load demand forecasts: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
     }
 
@@ -170,13 +176,16 @@ export default {
       return forecasts.value.filter(f => f.trend === trend)
     }
 
+    // Signed percentage including the % sign; N/A when there is no current demand
     const getChangePercent = (forecast) => {
-      const change = ((forecast.forecasted_demand - forecast.current_demand) / forecast.current_demand * 100).toFixed(1)
-      return change > 0 ? `+${change}` : change
+      if (!forecast.current_demand) return t('common.notAvailable')
+      const change = (forecast.forecasted_demand - forecast.current_demand) / forecast.current_demand * 100
+      return `${change > 0 ? '+' : ''}${change.toFixed(1)}%`
     }
 
     const getChangeColor = (forecast) => {
       const change = forecast.forecasted_demand - forecast.current_demand
+      if (!forecast.current_demand) return '#64748b'
       const changePercent = Math.abs((change / forecast.current_demand) * 100)
 
       // If change is within ±2%, consider it stable and show blue

@@ -6,6 +6,8 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    backlog: 'Backlog',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -14,6 +16,12 @@ export default {
   dashboard: {
     title: 'Overview',
     kpi: {
+      deliveredOfTotal: 'delivered of {total} orders ({percent})',
+      fillRateTarget: 'Static target: {target}% (share of orders not backordered)',
+      staticTarget: 'Static target: {target}',
+      companyTarget: 'Company-wide target: {target}',
+      avgDeliveryTime: 'Avg Delivery Time (Days)',
+      basedOnDelivered: 'Based on {count} delivered orders',
       title: 'Key Performance Indicators',
       inventoryTurnover: 'Inventory Turnover Rate',
       ordersFulfilled: 'Orders Fulfilled',
@@ -43,6 +51,8 @@ export default {
       title: 'Inventory Value by Category'
     },
     inventoryShortages: {
+      actions: 'Actions',
+      filterNote: 'Time period and order status do not apply to shortages',
       title: 'Inventory Shortages',
       noShortages: 'No inventory shortages - all orders can be fulfilled!',
       noData: 'No inventory data for selected filters',
@@ -131,6 +141,9 @@ export default {
 
   // Finance/Spending
   finance: {
+    companyWide: 'Company-wide',
+    profitUnavailable: 'Not shown: revenue is filtered but costs are company-wide',
+    revenueFilteredNote: 'Location, category and order status filter revenue only. Costs are company-wide.',
     title: 'Finance Dashboard',
     description: 'Track revenue, costs, and financial performance',
     totalRevenue: 'Total Revenue',
@@ -154,10 +167,14 @@ export default {
       overhead: 'Overhead'
     },
     categorySpending: {
+      scope: 'Full year, company-wide',
       title: 'Spending by Category',
       ofTotal: 'of total'
     },
     transactions: {
+      scope: 'Filtered by period and location',
+      empty: 'No transactions for the selected period and location. Recorded transactions are from September 2025.',
+      details: 'Transaction Details',
       title: 'Recent Transactions',
       id: 'ID',
       description: 'Description',
@@ -190,6 +207,8 @@ export default {
 
   // Filters
   filters: {
+    reset: 'Reset all filters',
+    notApplicable: 'This filter does not apply to this page',
     timePeriod: 'Time Period',
     location: 'Location',
     category: 'Category',
@@ -295,6 +314,10 @@ export default {
 
   // Tasks Modal
   tasks: {
+    deleteTask: 'Delete task',
+    saveFailed: 'Could not save the task. Please try again.',
+    updateFailed: 'Could not update the task. Please try again.',
+    deleteFailed: 'Could not delete the task. Please try again.',
     title: 'My Tasks',
     taskTitle: 'Task Title',
     taskTitlePlaceholder: 'Enter task title...',
@@ -311,8 +334,63 @@ export default {
     selectLanguage: 'Select Language'
   },
 
+  purchaseOrder: {
+    create: 'Create PO',
+    view: 'View PO',
+    createTitle: 'Create Purchase Order',
+    statusPending: 'Pending',
+    viewTitle: 'Purchase Order',
+    shortage: 'Shortage: {count} units',
+    number: 'PO Number',
+    status: 'Status',
+    supplier: 'Supplier Name',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost',
+    unitCostUsd: 'Unit Cost (USD)',
+    total: 'Total',
+    expectedDelivery: 'Expected Delivery Date',
+    created: 'Created',
+    notes: 'Notes',
+    submit: 'Create Order',
+    submitting: 'Creating...',
+    invalid: 'Enter a supplier, a whole quantity above 0, a unit cost above 0 and a delivery date.',
+    createFailed: 'Could not create the purchase order',
+    loadFailed: 'Could not load the purchase order'
+  },
+
+  backlog: {
+    title: 'Backlog Management',
+    description: 'Track and resolve inventory shortages',
+    highPriority: 'High Priority',
+    mediumPriority: 'Medium Priority',
+    lowPriority: 'Low Priority',
+    totalItems: 'Total Backlog Items',
+    items: 'Backlog Items'
+  },
+
+  reports: {
+    title: 'Performance Reports',
+    description: 'View quarterly performance metrics and monthly trends',
+    quarterly: 'Quarterly Performance',
+    quarter: 'Quarter',
+    totalOrders: 'Total Orders',
+    totalRevenue: 'Total Revenue',
+    avgOrderValue: 'Avg Order Value',
+    fulfillmentRate: 'Fulfillment Rate',
+    monthlyTrend: 'Monthly Revenue Trend',
+    monthOverMonth: 'Month-over-Month Analysis',
+    month: 'Month',
+    orders: 'Orders',
+    revenue: 'Revenue',
+    change: 'Change',
+    growthRate: 'Growth Rate',
+    avgMonthlyRevenue: 'Avg Monthly Revenue',
+    bestQuarter: 'Best Performing Quarter'
+  },
+
   // Common
   common: {
+    notAvailable: 'N/A',
     loading: 'Loading...',
     error: 'Error',
     noData: 'No data available',

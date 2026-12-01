@@ -74,9 +74,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useI18n } from '../composables/useI18n'
+import { useTasks } from '../composables/useTasks'
 
 const { currentUser, logout, getInitials } = useAuth()
 const { t } = useI18n()
@@ -84,9 +85,7 @@ const { t } = useI18n()
 const isDropdownOpen = ref(false)
 const emit = defineEmits(['show-profile-details', 'show-tasks'])
 
-const pendingTaskCount = computed(() => {
-  return currentUser.value.tasks.filter(task => task.status === 'pending').length
-})
+const { pendingTaskCount } = useTasks()
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value

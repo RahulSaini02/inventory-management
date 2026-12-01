@@ -2,9 +2,9 @@
   <div class="filters-bar">
     <div class="filters-container">
       <div class="filters-grid">
-        <div class="filter-group">
+        <div class="filter-group" :title="hint('period')">
           <label>{{ t('filters.timePeriod') }}</label>
-          <select v-model="selectedPeriod" class="filter-select">
+          <select v-model="selectedPeriod" class="filter-select" :disabled="!applies('period')" :title="hint('period')">
             <option value="all">{{ t('filters.allMonths') }}</option>
             <option value="2025-01">{{ t('months.january') }}</option>
             <option value="2025-02">{{ t('months.february') }}</option>
@@ -21,9 +21,9 @@
           </select>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group" :title="hint('location')">
           <label>{{ t('filters.location') }}</label>
-          <select v-model="selectedLocation" class="filter-select">
+          <select v-model="selectedLocation" class="filter-select" :disabled="!applies('location')" :title="hint('location')">
             <option value="all">{{ t('filters.all') }}</option>
             <option value="San Francisco">{{ t('warehouses.sanFrancisco') }}</option>
             <option value="London">{{ t('warehouses.london') }}</option>
@@ -31,9 +31,9 @@
           </select>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group" :title="hint('category')">
           <label>{{ t('filters.category') }}</label>
-          <select v-model="selectedCategory" class="filter-select">
+          <select v-model="selectedCategory" class="filter-select" :disabled="!applies('category')" :title="hint('category')">
             <option value="all">{{ t('filters.all') }}</option>
             <option value="circuit boards">{{ t('categories.circuitBoards') }}</option>
             <option value="sensors">{{ t('categories.sensors') }}</option>
@@ -43,9 +43,9 @@
           </select>
         </div>
 
-        <div class="filter-group">
+        <div class="filter-group" :title="hint('status')">
           <label>{{ t('filters.orderStatus') }}</label>
-          <select v-model="selectedStatus" class="filter-select">
+          <select v-model="selectedStatus" class="filter-select" :disabled="!applies('status')" :title="hint('status')">
             <option value="all">{{ t('filters.all') }}</option>
             <option value="delivered">{{ t('status.delivered') }}</option>
             <option value="shipped">{{ t('status.shipped') }}</option>
@@ -59,7 +59,7 @@
         class="reset-filters-btn"
         @click="resetFilters"
         :disabled="!hasActiveFilters"
-        title="Reset all filters"
+        :title="t('filters.reset')"
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
           <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
@@ -70,6 +70,7 @@
 </template>
 
 <script>
+import { useRoute } from 'vue-router'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 
@@ -86,9 +87,15 @@ export default {
     } = useFilters()
 
     const { t } = useI18n()
+    const route = useRoute()
+
+    const applies = (filter) => !route.meta.filters || route.meta.filters.includes(filter)
+    const hint = (filter) => applies(filter) ? undefined : t('filters.notApplicable')
 
     return {
       t,
+      applies,
+      hint,
       selectedPeriod,
       selectedLocation,
       selectedCategory,
@@ -121,6 +128,7 @@ export default {
 
 .filters-grid {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   flex: 1;
@@ -140,19 +148,29 @@ export default {
 }
 
 .filter-select {
-  padding: 0.4rem 0.75rem;
+  appearance: none;
+  padding: 0.4rem 2.25rem 0.4rem 0.75rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-size: 0.813rem;
   color: #0f172a;
-  background: white;
+  background-color: white;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2364748b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   font-weight: 500;
   min-width: 140px;
 }
 
-.filter-select:hover {
+.filter-select:disabled {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.filter-select:hover:not(:disabled) {
   border-color: #94a3b8;
 }
 

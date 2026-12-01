@@ -54,9 +54,9 @@
                       {{ t('orders.itemsCount', { count: order.items.length }) }}
                     </summary>
                     <div class="items-dropdown">
-                      <div v-for="(item, idx) in order.items" :key="idx" class="item-entry">
+                      <div v-for="item in order.items" :key="item.lineKey" class="item-entry">
                         <span class="item-name">{{ translateProductName(item.name) }}</span>
-                        <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }} @ {{ currencySymbol }}{{ item.unit_price }}</span>
+                        <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }} @ {{ formatMoney(item.unit_price) }}</span>
                       </div>
                     </div>
                   </details>
@@ -68,7 +68,7 @@
                 </td>
                 <td class="col-date">{{ formatDate(order.order_date) }}</td>
                 <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
-                <td class="col-value"><strong>{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</strong></td>
+                <td class="col-value"><strong>{{ formatMoney(order.total_value) }}</strong></td>
               </tr>
             </tbody>
           </table>
@@ -79,19 +79,20 @@
 </template>
 
 <script>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { useRequestGuard } from '../composables/useRequestGuard'
+import { formatCurrencyWithDecimals } from '../utils/currency'
+import { parseLocalDate, formatLocalDate } from '../utils/date'
 
 export default {
   name: 'Orders',
   setup() {
     const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
 
-    const currencySymbol = computed(() => {
-      return currentCurrency.value === 'JPY' ? '¥' : '$'
-    })
+    const formatMoney = (value) => formatCurrencyWithDecimals(value, currentCurrency.value, 2)
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
@@ -105,22 +106,34 @@ export default {
       getCurrentFilters
     } = useFilters()
 
+    const nextRequest = useRequestGuard()
+
     const loadOrders = async () => {
+      const isCurrent = nextRequest()
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
         const fetchedOrders = await api.getOrders(filters)
+        if (!isCurrent()) return
+
+        // An order can list the same SKU twice, so number repeats to get unique line keys
+        fetchedOrders.forEach(order => {
+          const seen = {}
+          order.items.forEach(item => {
+            seen[item.sku] = (seen[item.sku] || 0) + 1
+            item.lineKey = `${item.sku}-${seen[item.sku]}`
+          })
+        })
 
         // Sort orders by order_date (earliest first)
         orders.value = fetchedOrders.sort((a, b) => {
-          const dateA = new Date(a.order_date)
-          const dateB = new Date(b.order_date)
-          return dateA - dateB
+          return (parseLocalDate(a.order_date) || 0) - (parseLocalDate(b.order_date) || 0)
         })
       } catch (err) {
-        error.value = 'Failed to load orders: ' + err.message
+        if (isCurrent()) error.value = 'Failed to load orders: ' + err.message
       } finally {
-        loading.value = false
+        if (isCurrent()) loading.value = false
       }
     }
 
@@ -146,7 +159,7 @@ export default {
     const formatDate = (dateString) => {
       const { currentLocale } = useI18n()
       const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
-      return new Date(dateString).toLocaleDateString(locale, {
+      return formatLocalDate(dateString, locale, {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
@@ -163,7 +176,7 @@ export default {
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
-      currencySymbol,
+      formatMoney,
       translateProductName,
       translateCustomerName
     }

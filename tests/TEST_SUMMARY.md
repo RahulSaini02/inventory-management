@@ -2,7 +2,7 @@
 
 ## Test Coverage Overview
 
-All backend API tests are passing with **55 tests** covering the entire application functionality.
+All backend API tests are passing with **65 tests** covering the entire application functionality.
 
 ## Test Suites
 
@@ -30,19 +30,12 @@ All backend API tests are passing with **55 tests** covering the entire applicat
 - ✅ Quantity and cost type validation
 - ✅ Non-negative value validation
 
-### 3. Orders Endpoints (15 tests)
-- ✅ Get all orders
-- ✅ Filter by warehouse, category, status, month
-- ✅ Quarter filtering (Q1-2025)
-- ✅ Multiple filter combinations
-- ✅ Power Supplies category orders
-- ✅ Get specific order by ID
-- ✅ 404 handling for non-existent orders
-- ✅ Order items structure validation
-- ✅ Valid status values (Delivered, Shipped, Processing, Backordered)
-- ✅ Date format validation (ISO format)
+### 3. Orders, Reports and Data Integrity (21 tests)
+- ✅ Unique order ids and numbers
+- ✅ Combined filters, quarter filtering, invalid `month` rejected
+- ✅ Report endpoints honor filters
 - ✅ Delivered orders have actual_delivery date
-- ✅ **Actual calculation**: Total value = sum(quantity × unit_price)
+- ✅ Demand, backlog and spending data are consistent
 
 ### 4. Demand Forecast Endpoints (5 tests)
 - ✅ Get demand forecasts
@@ -50,7 +43,7 @@ All backend API tests are passing with **55 tests** covering the entire applicat
 - ✅ Non-negative demand values
 - ✅ **NEW**: Stable items have < 2% change
 - ✅ **NEW**: At least 5 stable demand items exist
-- ✅ **NEW**: New items (Temperature Sensor Module, Logic Controller Board) are present and stable
+- ✅ **NEW**: New items (Temperature Sensor Module, H-Bridge Motor Driver) are present and stable
 
 ### 5. Backlog Endpoints (4 tests)
 - ✅ Get backlog items
@@ -69,6 +62,10 @@ All backend API tests are passing with **55 tests** covering the entire applicat
 ### 7. Root Endpoint (2 tests)
 - ✅ Root endpoint returns API info
 - ✅ Message and version structure
+
+### 8. Tasks and Purchase Orders (4 tests)
+- ✅ Task lifecycle, validation and 404s
+- ✅ Purchase order creation, lookup and error cases
 
 ## Key Testing Principles
 
@@ -101,9 +98,9 @@ python -m pytest backend/ -v
 ```
 
 ## Test Results
-- **Total Tests**: 55
-- **Passed**: 55 ✅
+- **Total Tests**: 65
+- **Passed**: 65 ✅
 - **Failed**: 0
-- **Warnings**: 3 (configuration-related, non-critical)
+- **Warnings**: 1 (Starlette `httpx` deprecation)
 
 All tests validate the **actual implementation** without cheating or hardcoding success values!

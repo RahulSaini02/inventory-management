@@ -68,6 +68,7 @@
 <script setup>
 import { useAuth } from '../composables/useAuth'
 import { useI18n } from '../composables/useI18n'
+import { formatLocalDate } from '../utils/date'
 
 const { currentUser, getInitials } = useAuth()
 const { t, currentLocale } = useI18n()
@@ -86,9 +87,8 @@ const close = () => {
 }
 
 const formatDate = (dateString) => {
-  const date = new Date(dateString)
   const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
-  return date.toLocaleDateString(locale, {
+  return formatLocalDate(dateString, locale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric'
